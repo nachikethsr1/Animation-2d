@@ -29,6 +29,7 @@ private file storage.
 | `training_questions` | the assessment paper for a training (no answer key) |
 | `submissions` | one marked paper per student per training |
 | `certificates` | issued certificate register (`serial` = `DTI-BNG-YYYY-NNNN`) |
+| `participant_registrations` | one row per participant **per training**: the 18 registration fields plus the ten pre-training answers (`pre_assessment` jsonb) |
 | `portal_settings`, `certificate_design` | single-row settings and the certificate template |
 
 Answer keys live in `private.training_answer_keys`. That schema is not reachable
@@ -41,6 +42,12 @@ from the browser: only the `security definer` RPCs read it.
   serial, and returns `marks`, `percentage`, `passed`, `certificate_serial`.
 * `admin_save_answer_key(p_training_id, p_answer_key)` — admin only.
 * `admin_set_profile_status(p_profile_id, p_status)` — admin only.
+* `submit_participant_registration(p_training_id, p_payload)` — the only write
+  path for the registration pages. The caller is taken from `auth.uid()` (never
+  from the payload), the training is re-checked, the name/KGID/answers are
+  re-validated server side, and the row is upserted through
+  `unique (user_id, training_id)` — a double click therefore cannot create a
+  second record.
 
 ### Storage
 
@@ -306,6 +313,56 @@ migration also backfills the two dates from the legacy free-text `date`. A
 project that has not run it yet still saves: the page retries the write in the
 legacy shape (the two sections go into `feedback_sessions` / `feedback_questions`,
 which are read back by shape), so no work is lost.
+
+
+## Participant registration and the pre-training assessment
+
+Every participant must finish two pages before the portal opens, for the newest
+training that has the flag on (`trainings.require_registration`, default `true`,
+switchable per training in the training editor under “ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ
+ಕಡ್ಡಾಯ”):
+
+1. **Page 1 — ಶಿಕ್ಷಣಾರ್ಥಿಗಳ ನೊಂದಣಿ.** 18 fields, all required, in the order the
+   institute supplied them. The heading and the training period are read from
+   the training row, so a second training on another date gets its own heading.
+2. **Page 2 — ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ.** Ten questions, four options each, one radio
+   per question. This paper is **not** the post-training MCQ: it has no answer
+   key, it is never marked, and it never affects the result or the certificate.
+   The answers are stored as `participant_registrations.pre_assessment`
+   (`[{qid, question, position, optionId, optionText}]`), so a later change to
+   the wording of a question cannot orphan an old answer.
+3. **Review.** One screen shows every field and every chosen answer with two
+   edit buttons; nothing is written until `ಸಲ್ಲಿಸಿ`.
+
+On success the participant sees the welcome screen (inline SVG rangoli, CSS
+petals, `prefers-reduced-motion` respected) and then `ಮುಂದುವರಿಯಿರಿ` opens the
+portal. The record is keyed by **training id**, so the same person registering
+for a later training gets a second row instead of overwriting the first, and a
+completed participant is never asked again. A half-filled form is kept in
+`localStorage` under `dti.reg.draft.v1.<user>.<training>` so a reload or a
+back-navigation keeps the typing; that draft is deleted as soon as the row is
+saved.
+
+If the migration below has not been applied, `participant_registrations` cannot
+be read: the gate then stays **off** and the portal behaves exactly as before
+(the admin section shows the reason) — nobody is locked out by a missing table.
+
+### Admin: ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ
+
+The admin section lists every registration with a total count, a per-training
+count, a training filter and a search over name / KGID / mobile / department /
+e-mail. **Excel ಡೌನ್‌ಲೋಡ್** writes a real `.xlsx` (OOXML, stored ZIP, inline
+strings) in the browser from the rows on screen — bold frozen header, autofilter,
+column widths, `dd-mm-yyyy` dates, KGID and phone kept as text, Kannada
+preserved, 32 columns (serial, the 18 fields, training title, training id,
+submitted timestamp, the ten answers). Nothing is uploaded and there is no
+download URL: the database stays the only source of truth and the file is built
+on demand.
+
+`supabase/migrations/20261127140000_participant_registration.sql` adds the flag,
+the table, its RLS policies and the RPC. **Run it before uploading this file**:
+without the migration a training save drops the new column automatically (the
+write retries without it), but the registration pages stay dormant.
 
 ## Participant details and Designation
 

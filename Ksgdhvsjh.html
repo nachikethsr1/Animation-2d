@@ -950,6 +950,198 @@ textarea.q-big{min-height:200px;line-height:1.9;}
 
 /* ---- designation line on the built-in certificate ---- */
 .cert-designation{font-size:clamp(10px,1.25vw,13.5px);color:#4A5568;margin-top:2px;line-height:1.8;}
+
+/* ============================================================
+   22. PARTICIPANT REGISTRATION & PRE-TRAINING ASSESSMENT
+   ------------------------------------------------------------
+   Same palette, cards, fields and buttons as the rest of the
+   portal — only the layout of these two pages is new.
+   ============================================================ */
+.reg-page{min-height:100vh;background:var(--ivory);}
+.reg-top{background:#fff;border-bottom:1px solid var(--line);}
+.reg-top-in{
+  max-width:1080px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;
+  gap:14px;justify-content:space-between;flex-wrap:wrap;
+}
+.reg-brand{display:flex;align-items:center;gap:11px;min-width:0;}
+.reg-brand .rb-1{font-size:14.5px;font-weight:700;color:var(--navy);line-height:1.5;}
+.reg-brand .rb-2{font-size:11.5px;color:var(--grey);letter-spacing:.2px;line-height:1.5;}
+.reg-wrap{max-width:1080px;margin:0 auto;padding:20px 18px 64px;}
+
+.reg-steps{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px;}
+.reg-step{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:30px;
+  background:#fff;border:1px solid var(--line-cool);font-size:12.5px;color:var(--grey);
+}
+.reg-step .n{
+  width:19px;height:19px;border-radius:50%;background:var(--lightblue);color:var(--darkblue);
+  display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:none;
+}
+.reg-step.active{border-color:var(--gold);background:#FFFDF7;color:var(--darkblue);font-weight:700;}
+.reg-step.active .n{background:var(--gold);color:#241f13;}
+.reg-step.done{border-color:#CFE9DC;background:#F4FBF7;color:#1B6B4A;}
+.reg-step.done .n{background:var(--green);color:#fff;}
+
+.reg-hero{
+  background:linear-gradient(160deg,#FFFDF7 0%,#FBF8F0 100%);border:1px solid #E7DFCD;
+  border-radius:var(--radius);padding:18px 20px;position:relative;overflow:hidden;margin-bottom:16px;
+}
+.reg-hero::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:5px;
+  background:linear-gradient(180deg,var(--gold),#E9DCBE);
+}
+.reg-hero .rh-inst{font-size:clamp(15px,2.3vw,19px);font-weight:700;color:var(--darkblue);line-height:1.7;}
+.reg-hero .rh-title{font-size:clamp(12.5px,1.8vw,15px);color:#46505E;line-height:1.9;margin-top:6px;}
+.reg-hero .rh-date{font-size:clamp(12.5px,1.8vw,15px);color:var(--navy);font-weight:600;line-height:1.9;margin-top:2px;}
+
+.reg-card{
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow-sm);padding:18px 20px 20px;margin-bottom:16px;
+}
+.reg-card > h2{margin:0 0 4px;font-size:15.5px;color:var(--navy);line-height:1.7;}
+.reg-card .rc-sub{font-size:12.5px;color:var(--grey);line-height:1.85;margin-bottom:16px;}
+
+.reg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;}
+.reg-grid .full{grid-column:1 / -1;}
+.rg-field{margin-bottom:14px;min-width:0;}
+.rg-label{display:block;font-size:13.5px;font-weight:600;color:var(--darkblue);margin-bottom:6px;line-height:1.8;}
+.rg-label .req{color:var(--red);margin-left:2px;}
+.rg-field input[type=text],.rg-field input[type=tel],.rg-field input[type=email],.rg-field input[type=date],.rg-field textarea{
+  width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line-cool);border-radius:10px;
+  background:#fff;font-family:inherit;font-size:14.5px;color:var(--ink);line-height:1.6;
+}
+.rg-field textarea{min-height:84px;resize:vertical;line-height:1.85;}
+.rg-field input:focus,.rg-field textarea:focus{
+  outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(197,164,109,.16);
+}
+.rg-field.bad input,.rg-field.bad textarea{border-color:#E4B4B4;background:#FFFAFA;}
+.rg-err{font-size:12px;color:var(--red);margin-top:5px;line-height:1.7;}
+
+.rg-opts{display:flex;flex-wrap:wrap;gap:8px;}
+.rg-opt{position:relative;display:inline-flex;}
+.rg-opt input{position:absolute;opacity:0;width:0;height:0;}
+.rg-opt span{
+  display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:8px 15px;
+  border:1px solid var(--line-cool);border-radius:10px;background:#fff;font-size:14px;
+  color:var(--ink);cursor:pointer;line-height:1.5;transition:.15s;
+}
+.rg-opt span::before{
+  content:"";width:15px;height:15px;border-radius:50%;border:2px solid #C6CFDB;flex:none;transition:.15s;
+}
+.rg-opt span:hover{border-color:#BCC9DA;background:#F8FAFC;}
+.rg-opt input:checked+span{border-color:var(--darkblue);background:#F3F7FB;color:var(--darkblue);font-weight:600;}
+.rg-opt input:checked+span::before{border-color:var(--darkblue);background:radial-gradient(circle,#1D3557 0 44%,#fff 46% 100%);}
+.rg-opt input:focus-visible+span{outline:2px solid var(--gold);outline-offset:2px;}
+
+.rg-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:4px;}
+.rg-note{font-size:12px;color:var(--grey);line-height:1.8;max-width:520px;}
+
+.reg-alert{
+  border-radius:12px;border:1px solid #F0D3D3;background:#FDF2F2;color:var(--red);
+  padding:11px 14px;font-size:13.5px;line-height:1.85;margin-bottom:16px;
+}
+.reg-alert b{font-weight:700;}
+
+.q-block{padding:14px 0;border-bottom:1px dashed var(--line-soft);}
+.q-block:last-of-type{border-bottom:0;}
+.q-num{
+  display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;
+  border-radius:6px;background:var(--lightblue);color:var(--darkblue);font-size:11.5px;font-weight:700;margin-right:7px;
+}
+.q-text{font-size:14.5px;line-height:1.95;color:var(--navy);font-weight:600;margin-bottom:10px;}
+
+.reg-review-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px;}
+.reg-review-h h2{margin:0;font-size:15px;color:var(--navy);}
+.rv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;}
+.rv-row{padding:8px 0;border-bottom:1px solid var(--line-soft);font-size:13.5px;line-height:1.8;min-width:0;}
+.rv-row .k{color:var(--grey);font-size:12px;display:block;}
+.rv-row .v{color:var(--ink);word-break:break-word;}
+.rv-q{padding:9px 0;border-bottom:1px solid var(--line-soft);font-size:13.5px;line-height:1.85;}
+.rv-q:last-child{border-bottom:0;}
+.rv-q .a{color:var(--green);font-weight:600;}
+
+/* ---- filters used by the admin section ---- */
+.reg-filter{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+.reg-filter .rf{min-width:200px;flex:1 1 200px;}
+.reg-filter .rg-label{margin-bottom:5px;}
+.reg-filter input,.reg-filter select{
+  width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--line-cool);
+  border-radius:10px;background:#fff;font-family:inherit;font-size:14px;color:var(--ink);
+}
+.reg-filter input:focus,.reg-filter select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(197,164,109,.16);}
+.reg-toggle{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;}
+.reg-toggle input[type=checkbox]{width:20px;height:20px;accent-color:var(--darkblue);grid-row:1 / span 2;}
+.reg-toggle > span{grid-column:2;margin-bottom:0;}
+.reg-toggle .field-hint{grid-column:2;margin-top:0;}
+
+/* ============================================================
+   23. WELCOME SCREEN (rangoli + petals, pure CSS/SVG)
+   ============================================================ */
+.welcome{
+  position:fixed;inset:0;z-index:800;display:flex;align-items:center;justify-content:center;
+  overflow:hidden;padding:26px 18px;
+  background:radial-gradient(130% 100% at 50% 0%,#1D3557 0%,#14243A 52%,#0C1624 100%);
+}
+.welcome .rangoli{
+  position:absolute;width:min(150vmin,940px);height:min(150vmin,940px);opacity:.45;pointer-events:none;
+}
+.welcome .rg-layer{fill:none;stroke:#C5A46D;stroke-width:1.4;transform-box:view-box;transform-origin:50% 50%;}
+.welcome .rg-layer .fillp{fill:rgba(197,164,109,.10);}
+.welcome .rg-slow{animation:rg-spin 46s linear infinite;}
+.welcome .rg-slow.rev{animation:rg-spin-rev 62s linear infinite;}
+.welcome .rg-core{fill:rgba(197,164,109,.16);stroke:#C5A46D;stroke-width:1.2;}
+.welcome .rg-dot{fill:#E8D3A9;}
+.rg-petals{position:absolute;inset:0;overflow:hidden;pointer-events:none;}
+.rg-petal{
+  position:absolute;top:-8vh;width:13px;height:20px;opacity:0;
+  border-radius:60% 60% 55% 55% / 72% 72% 28% 28%;
+  background:linear-gradient(160deg,#EBD3A4,#C5A46D);
+  animation:rg-fall var(--dur,11s) linear var(--delay,0s) infinite;
+}
+.welcome-card{
+  position:relative;width:100%;max-width:560px;text-align:center;
+  background:rgba(255,255,255,.975);border:1px solid rgba(197,164,109,.55);border-radius:20px;
+  padding:32px 26px 26px;box-shadow:0 26px 70px rgba(0,0,0,.38);
+  animation:rg-up .5s ease both;
+}
+.welcome-card .wc-kicker{font-size:11.5px;letter-spacing:.7px;color:#8A6D2F;font-weight:700;line-height:1.7;}
+.welcome-tick{
+  width:62px;height:62px;border-radius:50%;margin:14px auto 12px;
+  background:linear-gradient(140deg,#23805A,#1B6B4A);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 10px 26px rgba(33,132,91,.35);
+  animation:rg-pop .5s .04s cubic-bezier(.2,.9,.3,1.3) both;
+}
+.welcome-tick svg{width:30px;height:30px;stroke:#fff;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.wc-1{font-size:clamp(19px,3.2vw,25px);font-weight:700;color:var(--navy);margin:0;line-height:1.6;animation:rg-up .5s .1s ease both;}
+.wc-2{font-size:clamp(15px,2.4vw,18px);color:#3C4756;margin:10px 0 0;line-height:1.7;animation:rg-up .5s .18s ease both;}
+.wc-2 strong{color:var(--darkblue);}
+.wc-3{font-size:12.5px;color:var(--grey);margin:14px 0 0;line-height:1.9;animation:rg-up .5s .26s ease both;}
+.wc-btn{margin-top:22px;min-width:210px;animation:rg-up .5s .34s ease both;}
+
+@keyframes rg-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@keyframes rg-spin-rev{from{transform:rotate(360deg)}to{transform:rotate(0)}}
+@keyframes rg-fall{
+  0%{transform:translate3d(0,-10vh,0) rotate(0);opacity:0;}
+  10%{opacity:.85;}
+  100%{transform:translate3d(var(--dx,0px),114vh,0) rotate(330deg);opacity:0;}
+}
+@keyframes rg-up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes rg-pop{from{opacity:0;transform:scale(.72)}to{opacity:1;transform:none}}
+
+@media (max-width:760px){
+  .reg-grid{grid-template-columns:1fr;}
+  .rv-grid{grid-template-columns:1fr;}
+  .reg-card{padding:16px 14px 18px;}
+  .reg-wrap{padding:16px 12px 56px;}
+  .reg-hero{padding:15px 15px;}
+  .rg-actions .btn{flex:1 1 auto;}
+}
+@media (prefers-reduced-motion:reduce){
+  .welcome-card,.welcome-tick,.wc-1,.wc-2,.wc-3,.wc-btn{animation:none !important;}
+  .welcome .rg-slow{animation:none !important;}
+  .rg-petal{display:none !important;}
+}
 </style>
 <!-- supabase-js v2.45.4, vendored next to this page (110 KB, unmodified npm
      build: dist/umd/supabase.js). It is loaded WITHOUT defer/async so
@@ -1156,7 +1348,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-11-28 · single date per certificate box';
+const APP_BUILD = '2026-11-29 · participant registration + pre-test';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -1279,6 +1471,8 @@ function emptyDB(){
     users:[],
     trainings:[],
     submissions:[],
+    registrations:[],
+    registrationsAvailable:true,
     certificates:[],
     session:null,
     settings:{ defaultPassing:70 }
@@ -1954,6 +2148,7 @@ function trainingFromRow(row, questions){
     passing: Number(row.passing) || 70,
     published: row.published !== false,
     archived: !!row.archived,
+    requireRegistration: row.require_registration !== false,
     createdAt: row.created_at || '',
     /* never present on a client-readable training */
     answerKey: null,
@@ -2241,6 +2436,7 @@ function reloadPortalData(){
     .then(function(){
       return Promise.all([
         loadSubmissionsForRead(),
+        loadRegistrationsForRead(),
         loadCertificatesForRead(),
         loadProfilesForAdmin(),
         loadPortalSettings(),
@@ -2289,6 +2485,19 @@ function render(){
     bindPostRender();
     return;
   }
+  /* student — the registration pages come before anything else for a
+     training that asks for them. The welcome screen is shown once, right
+     after a successful submit. */
+  if(REG_STATE.success){
+    appEl.innerHTML = viewRegistrationWelcome(u);
+    bindPostRender();
+    return;
+  }
+  if(regGateActive(u)){
+    appEl.innerHTML = viewRegistration(u);
+    bindPostRender();
+    return;
+  }
   /* student */
   if(state.route === 'workflow' && state.trainingId && getTraining(state.trainingId)){
     appEl.innerHTML = viewWorkflowShell(u);
@@ -2304,7 +2513,7 @@ function bindPostRender(){
   $$('[data-bind]').forEach(el => {
     const handler = () => {
       if(!state.editing) return;
-      let v = el.value;
+      let v = el.type === 'checkbox' ? !!el.checked : el.value;
       const p = el.dataset.bind;
       if(/(\.|^)(correct|passing|marks)$/.test(p)){
         /* an empty answer-key select means "leave the stored key alone" */
@@ -2315,6 +2524,8 @@ function bindPostRender(){
     el.addEventListener('input', handler);
     el.addEventListener('change', handler);
   });
+
+  bindRegistrationInputs();
 
   /* ---- ಭಾಗ-1 editor: day / date / session range, Edit for All or One --- */
   $$('[data-p1]').forEach(el => {
@@ -3422,6 +3633,7 @@ function viewAdminShell(u){
     { k:'overview',    label:'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',   icon:ICON.dashboard },
     { k:'trainings',   label:'ತರಬೇತಿ ನಿರ್ವಹಣೆ',  icon:ICON.book },
     { k:'results',     label:'ವಿದ್ಯಾರ್ಥಿ ಫಲಿತಾಂಶ', icon:ICON.results },
+    { k:'registrations',label:'ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ', icon:ICON.users },
     { k:'feedback',    label:'ಪ್ರತಿಕ್ರಿಯೆ',      icon:ICON.feedback },
     { k:'certificates',label:'ಪ್ರಮಾಣಪತ್ರಗಳು',   icon:ICON.cert },
     { k:'accounts',   label:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು', icon:ICON.users },
@@ -3440,6 +3652,7 @@ function viewAdminShell(u){
   if(state.adminSection === 'overview')      body = adminOverview();
   else if(state.adminSection === 'trainings')body = adminTrainings();
   else if(state.adminSection === 'results')  body = adminResults();
+  else if(state.adminSection === 'registrations') body = adminRegistrations();
   else if(state.adminSection === 'feedback') body = adminFeedback();
   else if(state.adminSection === 'certificates') body = adminCertificates();
   else if(state.adminSection === 'accounts') body = adminStudentAccounts();
@@ -3451,6 +3664,7 @@ function viewAdminShell(u){
     overview:'ನಿರ್ವಾಹಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
     trainings:'ತರಬೇತಿ ನಿರ್ವಹಣೆ',
     results:'ವಿದ್ಯಾರ್ಥಿ ಫಲಿತಾಂಶಗಳು',
+    registrations:'ನೋಂದಣಿ ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ',
     feedback:'ಪ್ರತಿಕ್ರಿಯೆ ಉತ್ತರಗಳು',
     certificates:'ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆಗಳು',
     accounts:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು',
@@ -3597,6 +3811,7 @@ function blankTrainingDraft(){
     passing:70,
     published:true,
     archived:false,
+    requireRegistration:true,
     feedback:{
       notice:'',
       part1:[ blankPart1Block() ],
@@ -3621,6 +3836,7 @@ function draftFromTraining(t){
     passing:Number(t.passing) || 70,
     published: t.published !== false,
     archived: !!t.archived,
+    requireRegistration: t.requireRegistration !== false,
     feedback: {
       notice: str(fb.notice),
       part1: deepCopy(fb.part1 || []),
@@ -3912,6 +4128,9 @@ function adminTrainingForm(){
         '<input type="number" min="1" max="100" data-bind="passing" value="' + (d.passing||70) + '"></label>' +
       '<label class="field"><span>ಥೀಮ್ ಬಣ್ಣ</span>' +
         '<input type="color" data-bind="accent" value="' + esc(d.accent) + '"></label>' +
+      '<label class="field span-2 reg-toggle"><input type="checkbox" data-bind="requireRegistration"' + (d.requireRegistration !== false ? ' checked' : '') + '>' +
+        '<span>ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ ಕಡ್ಡಾಯ</span>' +
+        '<div class="field-hint">ಆನ್ ಇದ್ದರೆ ಶಿಕ್ಷಣಾರ್ಥಿ ಈ ತರಬೇತಿಯ ಪೋರ್ಟಲ್ ಒಳಗೆ ಬರುವ ಮೊದಲು ನೋಂದಣಿ (18 ಮಾಹಿತಿ) ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ (10 ಪ್ರಶ್ನೆ) ಪೂರ್ಣಗೊಳಿಸಬೇಕು. ಆಫ್ ಇದ್ದರೆ ಹಳೆಯಂತೆ ನೇರ ಪ್ರವೇಶ.</div></label>' +
     '</div>' +
 
     '<div class="divider"></div>' +
@@ -4055,6 +4274,7 @@ function saveTraining(){
      keeps whatever publish/archive state the row already had */
   row.published = isNew ? true : (d.published !== false);
   row.archived = isNew ? false : !!d.archived;
+  row.require_registration = d.requireRegistration !== false;
 
   const questionRows = questions.map(function(q){
     return {
@@ -4073,6 +4293,17 @@ function saveTraining(){
   /* one write pass: the training row, then the paper, then the answer key */
   const writeAll = function(){
     return sb.from('trainings').upsert(row, { onConflict:'id' })
+      .then(function(res){
+        /* The registration flag lives in a new column. If this file is
+           deployed a few minutes before the migration, the rest of the
+           training must still save — retry once without the flag. */
+        if(res && res.error && (res.error.code === '42703' || /require_registration/.test(String(res.error.message || '')))){
+          const fallback = Object.assign({}, row);
+          delete fallback.require_registration;
+          return sb.from('trainings').upsert(fallback, { onConflict:'id' });
+        }
+        return res;
+      })
       .then(function(res){ if(res.error) throw res.error; })
       /* replace the paper wholesale — an edit may add, remove or reorder */
       .then(function(){ return sb.from('training_questions').delete().eq('training_id', trainingId); })
@@ -5508,6 +5739,31 @@ document.addEventListener('click', function(e){
       break;
     }
     case 'sign-out': signOut(); break;
+
+    /* ---------- participant registration ---------- */
+    case 'reg-next': {
+      const errs = regValidatePage1();
+      if(errs.length){ toast(errs[0], 'error'); render(); break; }
+      REG_STATE.page = 2;
+      render();
+      window.scrollTo({ top:0 });
+      break;
+    }
+    case 'reg-back': REG_STATE.page = 1; render(); window.scrollTo({ top:0 }); break;
+    case 'reg-review': {
+      const miss = regValidatePage2();
+      if(miss.length){ toast(miss[0], 'error'); break; }
+      REG_STATE.page = 3;
+      render();
+      window.scrollTo({ top:0 });
+      break;
+    }
+    case 'reg-edit-1': REG_STATE.page = 1; render(); window.scrollTo({ top:0 }); break;
+    case 'reg-edit-2': REG_STATE.page = 2; render(); window.scrollTo({ top:0 }); break;
+    case 'reg-submit': regSubmit(); break;
+    case 'reg-continue': regFinish(); break;
+    case 'reg-view': regAdminView(el.getAttribute('data-id')); break;
+    case 'reg-export-xlsx': regExportXlsx(); break;
     case 'retry-profile': {
       if(AUTH.user && sb){
         AUTH.gate = 'loading';
@@ -6328,6 +6584,1078 @@ function startPortal(){
     AUTH.gate = 'library';
     render();
   });
+}
+
+/* ============================================================
+   SECTION 22 — PARTICIPANT REGISTRATION & PRE-TRAINING ASSESSMENT
+   ------------------------------------------------------------
+   A participant has to finish two pages before the portal opens:
+
+     Page 1  ಶಿಕ್ಷಣಾರ್ಥಿಗಳ ನೊಂದಣಿ (18 fields)
+     Page 2  ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ (10 questions, no answer key)
+     Review  everything on one screen, edit either page, submit
+
+   The record is keyed by (auth user, training id) in
+   public.participant_registrations — a unique constraint there is
+   what makes a double click on Submit harmless. Nothing here
+   touches the post-training MCQ, feedback, certificates or the
+   certificate designer.
+   ============================================================ */
+
+const REG_INSTITUTE        = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, ಬೆಂಗಳೂರು ನಗರ';
+const REG_SUBJECT_LINE     = '"ಕ.ನಾ.ಸೇ ನಿ 1957-ಸರ್ಕಾರಿ ನೌಕರರಿಗೆ ಲಭಿಸುವ ಸೇವಾ ಸೌಲಭ್ಯಗಳ ನಿಯಮಗಳು" ಕುರಿತು ತರಬೇತಿ';
+const REG_PAGE1_TITLE      = 'ಶಿಕ್ಷಣಾರ್ಥಿಗಳ ನೊಂದಣಿ -' + REG_SUBJECT_LINE;
+const REG_PAGE2_TITLE      = 'ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ- ' + REG_SUBJECT_LINE;
+const REG_DRAFT_PREFIX     = 'dti.reg.draft.v1';
+const PRE_TEST_VERSION     = 1;
+const REG_EMAIL_RE         = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+const REG_MOBILE_RE        = /^[6-9][0-9]{9}$/;
+
+/* ------------------------------------------------------------
+   Page 2 — ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ.
+   Ten questions, four options each, no answer key: this paper
+   records what the participant knew BEFORE the training and is
+   never scored or graded. `text` is the question line, `id` is
+   the stable key stored in the database (renaming must not lose
+   an answer), option ids are a/b/c/d.
+   ------------------------------------------------------------ */
+const PRE_TEST_QUESTIONS = [
+  { id:'pq1', text:'', options:[
+    { id:'a', text:'ಅ) ನಿಯಮ 107' },
+    { id:'b', text:'ಆ) ನಿಯಮ 108' },
+    { id:'c', text:'ಇ) ನಿಯಮ 113' },
+    { id:'d', text:'ಈ) ನಿಯಮ 114' }
+  ]},
+  { id:'pq2', text:'', options:[
+    { id:'a', text:'ಅ) 90 ದಿನ' },
+    { id:'b', text:'ಆ) 100 ದಿನ' },
+    { id:'c', text:'ಇ) 120 ದಿನ' },
+    { id:'d', text:'ಈ) 180 ದಿನ' }
+  ]},
+  { id:'pq3', text:'', options:[
+    { id:'a', text:'ಅ) 6' },
+    { id:'b', text:'ಆ) 10' },
+    { id:'c', text:'ಇ) 8' },
+    { id:'d', text:'ಈ) 18' }
+  ]},
+  { id:'pq4', text:'', options:[
+    { id:'a', text:'ಅ) 1' },
+    { id:'b', text:'ಆ) 1-2' },
+    { id:'c', text:'ಇ) ಇಲ್ಲ' },
+    { id:'d', text:'ಈ) 1-4' }
+  ]},
+  { id:'pq5', text:'', options:[
+    { id:'a', text:'ಅ) ಏಪ್ರಿಲ್ 1958' },
+    { id:'b', text:'ಆ) ಮೇ 1958' },
+    { id:'c', text:'ಇ) ಜನವರಿ 1957' },
+    { id:'d', text:'ಈ) ಡಿಸೆಂಬರ್ 1957' }
+  ]},
+  { id:'pq6', text:'', options:[
+    { id:'a', text:'ಅ) ಮೂಲ ವೇತನ' },
+    { id:'b', text:'ಆ) ವೈಯಕ್ತಿಕ ವೇತನ' },
+    { id:'c', text:'ಇ) ಸ್ಥಗಿತ ವೇತನ' },
+    { id:'d', text:'ಈ) ಸ್ಥಳೀಯ ಭಾತ್ಯ' }
+  ]},
+  { id:'pq7', text:'', options:[
+    { id:'a', text:'ಅ) 20 ಲಕ್ಷ' },
+    { id:'b', text:'ಆ) 10 ಲಕ್ಷ' },
+    { id:'c', text:'ಇ) 15 ಲಕ್ಷ' },
+    { id:'d', text:'ಈ) 50 ಲಕ್ಷ' }
+  ]},
+  { id:'pq8', text:'', options:[
+    { id:'a', text:'ಅ) 76-90' },
+    { id:'b', text:'ಆ) 106-205' },
+    { id:'c', text:'ಇ) 8(1)-8(50)' },
+    { id:'d', text:'ಈ) 449-577' }
+  ]},
+  { id:'pq9', text:'', options:[
+    { id:'a', text:'ಅ) ರೂ.80,400' },
+    { id:'b', text:'ಆ) ರೂ.90,000' },
+    { id:'c', text:'ಇ) ರೂ.50,000' },
+    { id:'d', text:'ಈ) ರೂ.20,000' }
+  ]},
+  { id:'pq10', text:'', options:[
+    { id:'a', text:'ಅ) ಇಲಾಖಾ ಮುಖ್ಯಸ್ಥರು' },
+    { id:'b', text:'ಆ) ಮಹಾಲೇಖಪಾಲರು' },
+    { id:'c', text:'ಇ) ಸರ್ಕಾರದ ಕಾರ್ಯದರ್ಶಿ' },
+    { id:'d', text:'ಈ) ಇಲಾಖಾ ಸಚಿವರು' }
+  ]}
+];
+
+/* ------------------------------------------------------------
+   Page 1 — the 18 fields, in the order they are asked.
+   ------------------------------------------------------------ */
+const REG_FIELDS = [
+  { key:'participant_name', label:'ಹೆಸರು', type:'text', required:true, autocomplete:'name' },
+  { key:'designation',      label:'ಹುದ್ದೆ', type:'text', required:true },
+  { key:'designation_grade',label:'ಹುದ್ದೆಯ ದರ್ಜೆ', type:'radio', required:true, options:['ಎ','ಬಿ','ಸಿ','ಡಿ'] },
+  { key:'qualification',    label:'ವಿದ್ಯಾರ್ಹತೆ', type:'text', required:true },
+  { key:'gender',           label:'ಲಿಂಗ', type:'radio', required:true, options:['ಗಂಡು','ಹೆಣ್ಣು','ಇತರೆ'] },
+  { key:'caste_category',   label:'ಜಾತಿ', type:'radio', required:true, options:['ಪ.ಜಾತಿ','ಪ.ಪಂಗಡ','ಹಿಂದುಳಿದ ವರ್ಗ','ಸಾಮಾನ್ಯ'] },
+  { key:'department',       label:'ಇಲಾಖೆ', type:'text', required:true },
+  { key:'mobile',           label:'ವೈಯಕ್ತಿಕ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', type:'tel', required:true, validate:'mobile', placeholder:'ಉದಾ: 9876543210 / +91 9876543210' },
+  { key:'personal_email',   label:'ವೈಯಕ್ತಿಕ ಇ-ಮೇಲ್', type:'email', required:true, validate:'email' },
+  { key:'attendance_date',  label:'ತರಬೇತಿಗೆ ಹಾಜರಾದ ದಿನಾಂಕ', type:'date', required:true },
+  { key:'attendance_time',  label:'ತರಬೇತಿಗೆ ಹಾಜರಾದ ಸಮಯ', type:'radio', required:true, options:['ಪೂರ್ವಾಹ್ನ','ಅಪರಾಹ್ನ'] },
+  { key:'service_join_date',label:'ಸರ್ಕಾರಿ ಸೇವೆಗೆ ಸೇರಿದ ದಿನಾಂಕ', type:'date', required:true },
+  { key:'kgid',             label:'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ', type:'text', required:true, placeholder:'ಉದಾ: 1234567890' },
+  { key:'appointment_type', label:'ನೇಮಕಾತಿ ವಿಧ', type:'radio', required:true, options:['ನೇರ','ಅನುಕಂಪ'] },
+  { key:'office_address',   label:'ಕಛೇರಿ ಪೂರ್ಣ ವಿಳಾಸ', type:'textarea', required:true, full:true },
+  { key:'office_phone',     label:'ಕಛೇರಿ ದೂರವಾಣಿ ಸಂಖ್ಯೆ', type:'tel', required:true, validate:'phone', placeholder:'ಉದಾ: 08023456789' },
+  { key:'office_email',     label:'ಕಛೇರಿ ಇ-ಮೇಲ್ ವಿಳಾಸ', type:'email', required:true, validate:'email' },
+  { key:'previous_training',label:'ಈ ಹಿಂದೆ ಯಾವುದೇ ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ ಅಥವಾ ಆಡಳಿತ ತರಬೇತಿ ಸಂಸ್ಥೆಯಲ್ಲಿ ಸದರಿ ವಿಷಯದ ಕುರಿತು ತರಬೇತಿ ಪಡೆದಿರುವಿರಾ?', type:'radio', required:true, options:['ಇಲ್ಲ','ಹೌದು'], full:true }
+];
+
+const REG_STATE = {
+  trainingId:'', page:1, data:{}, answers:{}, submitting:false,
+  success:false, allowPass:false, error:'', loadedKey:'', fieldErrors:{},
+  adminQuery:'', adminTraining:''
+};
+let regDraftTimer = null;
+
+/* ------------------------------------------------------------
+   helpers
+   ------------------------------------------------------------ */
+function regMobile(v){
+  let d = String(v == null ? '' : v).replace(/[^0-9]/g, '');
+  if(d.length === 12 && d.slice(0, 2) === '91') d = d.slice(2);
+  else if(d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
+  return d;
+}
+function regDateText(v){
+  const s = str(v).trim();
+  if(!s) return '';
+  if(/^\d{4}-\d{2}-\d{2}/.test(s)){
+    const p = s.slice(0, 10).split('-');
+    return p[2] + '-' + p[1] + '-' + p[0];
+  }
+  return s;
+}
+function regDateTimeText(v){
+  const s = str(v).trim();
+  if(!s) return '';
+  const d = regDateText(s);
+  const m = /T(\d{2}):(\d{2})/.exec(s);
+  return m ? d + ' ' + m[1] + ':' + m[2] : d;
+}
+function regPeriodText(t){
+  const a = regDateText(t.startDate);
+  const b = regDateText(t.endDate || t.startDate);
+  if(!a) return '';
+  if(!b || b === a) return 'ದಿ:' + a + ' ರಂದು';
+  return 'ದಿ:' + a + ' ರಿಂದ ' + b + 'ರ ವರೆಗೆ';
+}
+
+function registrationFromRow(row){
+  return {
+    id: row.id,
+    userId: row.user_id,
+    accountEmail: row.account_email || '',
+    participantName: row.participant_name || '',
+    trainingId: row.training_id || '',
+    trainingTitle: row.training_title || '',
+    designation: row.designation || '',
+    designationGrade: row.designation_grade || '',
+    qualification: row.qualification || '',
+    gender: row.gender || '',
+    casteCategory: row.caste_category || '',
+    department: row.department || '',
+    mobile: row.mobile || '',
+    personalEmail: row.personal_email || '',
+    attendanceDate: row.attendance_date || '',
+    attendanceTime: row.attendance_time || '',
+    serviceJoinDate: row.service_join_date || '',
+    kgid: row.kgid || '',
+    appointmentType: row.appointment_type || '',
+    officeAddress: row.office_address || '',
+    officePhone: row.office_phone || '',
+    officeEmail: row.office_email || '',
+    previousTraining: row.previous_training || '',
+    preAssessment: Array.isArray(row.pre_assessment) ? row.pre_assessment : [],
+    submittedAt: row.submitted_at || row.updated_at || ''
+  };
+}
+
+function loadRegistrationsForRead(){
+  if(!sb) return Promise.resolve([]);
+  return sb.from('participant_registrations').select('*')
+    .order('submitted_at', { ascending:false })
+    .then(unwrap)
+    .then(function(rows){
+      DB.registrations = (rows || []).map(registrationFromRow);
+      DB.registrationsAvailable = true;
+      return DB.registrations;
+    })
+    .catch(function(err){
+      /* the migration may not be applied yet — the rest of the portal
+         must keep working, so the gate simply stays off */
+      DB.registrations = DB.registrations || [];
+      DB.registrationsAvailable = false;
+      console.warn('[registrations] unavailable', err && (err.message || err.code));
+      return DB.registrations;
+    });
+}
+
+function regActiveTraining(){
+  const list = (DB.trainings || []).filter(function(t){
+    return t && !t.archived && t.published !== false && t.requireRegistration !== false;
+  });
+  list.sort(function(a, b){
+    const ka = str(a.startDate || a.createdAt);
+    const kb = str(b.startDate || b.createdAt);
+    if(ka === kb) return 0;
+    return ka < kb ? 1 : -1;
+  });
+  return list[0] || null;
+}
+function regRecordFor(userId, trainingId){
+  return (DB.registrations || []).filter(function(r){
+    return String(r.userId) === String(userId) && r.trainingId === trainingId;
+  })[0] || null;
+}
+function regGateActive(u){
+  if(!u || u.role === 'admin') return false;
+  if(REG_STATE.success || REG_STATE.allowPass) return false;
+  if(!DataStore.loaded) return false;
+  if(DB.registrationsAvailable === false) return false;
+  const t = regActiveTraining();
+  if(!t) return false;
+  if(regRecordFor(u.id, t.id)) return false;
+  regPrepare(u, t);
+  return true;
+}
+function regBlankData(u){
+  const d = {};
+  REG_FIELDS.forEach(function(f){ d[f.key] = ''; });
+  if(u){
+    d.participant_name = str(u.name).trim();
+    d.designation     = str(u.designation).trim();
+    d.department      = str(u.department).trim();
+    d.kgid            = str(u.kgid).trim();
+    d.personal_email  = str(u.email).trim();
+  }
+  return d;
+}
+function regDraftKey(userId, trainingId){
+  return REG_DRAFT_PREFIX + '.' + String(userId) + '.' + String(trainingId);
+}
+function regPrepare(u, t){
+  const key = String(u.id) + '|' + String(t.id);
+  if(REG_STATE.loadedKey === key) return;
+  REG_STATE.loadedKey = key;
+  REG_STATE.trainingId = t.id;
+  REG_STATE.page = 1;
+  REG_STATE.success = false;
+  REG_STATE.error = '';
+  REG_STATE.submitting = false;
+  REG_STATE.fieldErrors = {};
+  let draft = null;
+  try{
+    const raw = window.localStorage.getItem(regDraftKey(u.id, t.id));
+    if(raw) draft = JSON.parse(raw);
+  }catch(e){ draft = null; }
+  const base = regBlankData(u);
+  if(draft && draft.data && typeof draft.data === 'object'){
+    Object.keys(base).forEach(function(k){
+      if(draft.data[k] !== undefined) base[k] = str(draft.data[k]);
+    });
+  }
+  REG_STATE.data = base;
+  REG_STATE.answers = (draft && draft.answers && typeof draft.answers === 'object') ? draft.answers : {};
+}
+function regSaveDraftSoon(){
+  if(regDraftTimer) clearTimeout(regDraftTimer);
+  regDraftTimer = setTimeout(function(){
+    regDraftTimer = null;
+    const u = currentUser();
+    if(!u || !REG_STATE.trainingId) return;
+    try{
+      window.localStorage.setItem(regDraftKey(u.id, REG_STATE.trainingId), JSON.stringify({
+        data: REG_STATE.data, answers: REG_STATE.answers, savedAt: new Date().toISOString()
+      }));
+    }catch(e){ /* private mode / quota — the page still works, only the draft is lost */ }
+  }, 350);
+}
+function regDropDraft(){
+  const u = currentUser();
+  if(!u || !REG_STATE.trainingId) return;
+  try{ window.localStorage.removeItem(regDraftKey(u.id, REG_STATE.trainingId)); }catch(e){}
+}
+
+/* ------------------------------------------------------------
+   validation (Kannada messages)
+   ------------------------------------------------------------ */
+function regValidatePage1(){
+  const d = REG_STATE.data;
+  const errs = {};
+  const msgs = [];
+  const setErr = function(key, msg){ errs[key] = msg; msgs.push(msg); };
+  const today = new Date().toISOString().slice(0, 10);
+
+  REG_FIELDS.forEach(function(f){
+    const raw = str(d[f.key]);
+    const v = raw.trim();
+    if(!v){
+      if(f.required) setErr(f.key, f.label + ' ಅಗತ್ಯ.');
+      return;
+    }
+    if(f.validate === 'mobile'){
+      const m = regMobile(v);
+      if(!REG_MOBILE_RE.test(m)) setErr(f.key, 'ವೈಯಕ್ತಿಕ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ 10 ಅಂಕಿಗಳ ಸರಿಯಾದ ಭಾರತೀಯ ಸಂಖ್ಯೆಯಾಗಿರಬೇಕು.');
+      else d[f.key] = m;
+    }
+    if(f.validate === 'phone'){
+      const p = regMobile(v);
+      if(p.length < 8 || p.length > 13) setErr(f.key, 'ಕಛೇರಿ ದೂರವಾಣಿ ಸಂಖ್ಯೆ ಸರಿಯಾಗಿಲ್ಲ.');
+      else d[f.key] = p;
+    }
+    if(f.validate === 'email' && !REG_EMAIL_RE.test(v)){
+      setErr(f.key, f.label + ' ಸರಿಯಾದ ಇ-ಮೇಲ್ ಆಗಿರಬೇಕು.');
+    }
+    if(f.type === 'date'){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(v)) setErr(f.key, f.label + ' ಸರಿಯಾದ ದಿನಾಂಕವಾಗಿರಬೇಕು.');
+      else if(f.key === 'service_join_date' && v > today) setErr(f.key, 'ಸರ್ಕಾರಿ ಸೇವೆಗೆ ಸೇರಿದ ದಿನಾಂಕ ಭವಿಷ್ಯದ ದಿನಾಂಕವಾಗಿರಬಾರದು.');
+    }
+  });
+
+  REG_STATE.fieldErrors = errs;
+  return msgs;
+}
+function regValidatePage2(){
+  const msgs = [];
+  PRE_TEST_QUESTIONS.forEach(function(q, i){
+    if(!REG_STATE.answers[q.id]) msgs.push('ಪ್ರಶ್ನೆ ' + (i + 1) + ' ಗೆ ಒಂದು ಉತ್ತರ ಆಯ್ಕೆ ಮಾಡಿ.');
+  });
+  return msgs;
+}
+function regErrorMessage(err){
+  const m = String((err && (err.message || err.error_description || err.code)) || '');
+  if(m.indexOf('not-approved') >= 0) return 'ನಿಮ್ಮ ಖಾತೆಗೆ ಇನ್ನೂ ಅನುಮೋದನೆ ದೊರೆತಿಲ್ಲ. ನಿರ್ವಾಹಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.';
+  if(m.indexOf('training-not-found') >= 0) return 'ತರಬೇತಿ ಕಂಡುಬಂದಿಲ್ಲ. ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.';
+  if(m.indexOf('name-required') >= 0) return 'ಹೆಸರು ಅಗತ್ಯ.';
+  if(m.indexOf('kgid-required') >= 0) return 'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ ಅಗತ್ಯ.';
+  if(m.indexOf('assessment-required') >= 0) return 'ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ.';
+  if(m.indexOf('not-authenticated') >= 0) return 'ಅಧಿವೇಶನ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+  return 'ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ — ನೀವು ಭರ್ತಿ ಮಾಡಿದ ಮಾಹಿತಿ ಉಳಿದಿದೆ.';
+}
+
+/* ------------------------------------------------------------
+   submit
+   ------------------------------------------------------------ */
+function regSubmitPayload(t){
+  const d = REG_STATE.data;
+  const doc = PRE_TEST_QUESTIONS.map(function(q, i){
+    const chosen = REG_STATE.answers[q.id] || '';
+    let text = '';
+    q.options.forEach(function(o){ if(o.id === chosen) text = o.text; });
+    return { qid:q.id, question:q.text || '', position:i + 1, optionId:chosen, optionText:text };
+  });
+  return {
+    participant_name: str(d.participant_name).trim(),
+    training_title: t.title || '',
+    designation: str(d.designation).trim(),
+    designation_grade: str(d.designation_grade).trim(),
+    qualification: str(d.qualification).trim(),
+    gender: str(d.gender).trim(),
+    caste_category: str(d.caste_category).trim(),
+    department: str(d.department).trim(),
+    mobile: str(d.mobile).trim(),
+    personal_email: str(d.personal_email).trim(),
+    attendance_date: str(d.attendance_date).trim(),
+    attendance_time: str(d.attendance_time).trim(),
+    service_join_date: str(d.service_join_date).trim(),
+    kgid: str(d.kgid).trim(),
+    appointment_type: str(d.appointment_type).trim(),
+    office_address: str(d.office_address).trim(),
+    office_phone: str(d.office_phone).trim(),
+    office_email: str(d.office_email).trim(),
+    previous_training: str(d.previous_training).trim(),
+    pre_assessment: doc,
+    pre_test_version: PRE_TEST_VERSION
+  };
+}
+function regSubmit(){
+  if(REG_STATE.submitting || REG_STATE.success) return;
+  const t = getTraining(REG_STATE.trainingId) || regActiveTraining();
+  if(!t){ toast('ತರಬೇತಿ ಕಂಡುಬಂದಿಲ್ಲ. ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.', 'error'); return; }
+  const e1 = regValidatePage1();
+  if(e1.length){ REG_STATE.page = 1; render(); toast(e1[0], 'error'); return; }
+  const e2 = regValidatePage2();
+  if(e2.length){ REG_STATE.page = 2; render(); toast(e2[0], 'error'); return; }
+  if(!sb || !AUTH.session){
+    REG_STATE.error = 'ಸಂಪರ್ಕ ಕಳೆದುಹೋಗಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+    render();
+    return;
+  }
+  REG_STATE.submitting = true;
+  REG_STATE.error = '';
+  render();
+  sb.rpc('submit_participant_registration', {
+    p_training_id: t.id,
+    p_payload: regSubmitPayload(t)
+  }).then(function(res){
+    if(res && res.error) throw res.error;
+    const row = res && res.data ? res.data : null;
+    if(row){
+      const mapped = registrationFromRow(Array.isArray(row) ? row[0] : row);
+      const others = (DB.registrations || []).filter(function(r){
+        return !(String(r.userId) === String(mapped.userId) && r.trainingId === mapped.trainingId);
+      });
+      DB.registrations = [mapped].concat(others);
+      DB.registrationsAvailable = true;
+    }
+    return loadRegistrationsForRead().catch(function(){ return null; });
+  }).then(function(){
+    REG_STATE.submitting = false;
+    REG_STATE.success = true;
+    REG_STATE.allowPass = true;
+    REG_STATE.error = '';
+    REG_STATE.page = 1;
+    regDropDraft();
+    render();
+    window.scrollTo({ top:0 });
+  }).catch(function(err){
+    REG_STATE.submitting = false;
+    REG_STATE.error = regErrorMessage(err);
+    REG_STATE.page = 3;
+    render();
+    window.scrollTo({ top:0 });
+    toast(REG_STATE.error, 'error');
+  });
+}
+function regFinish(){
+  REG_STATE.success = false;
+  REG_STATE.allowPass = true;
+  REG_STATE.page = 1;
+  state.route = 'dashboard';
+  render();
+  window.scrollTo({ top:0 });
+}
+
+/* ------------------------------------------------------------
+   views
+   ------------------------------------------------------------ */
+function regShell(u, inner, page){
+  return '<div class="reg-page">' +
+    '<div class="reg-top"><div class="reg-top-in">' +
+      '<div class="reg-brand">' + emblem(38) +
+        '<div><div class="rb-1">' + esc(REG_INSTITUTE) + '</div>' +
+        '<div class="rb-2">ಸರ್ಕಾರಿ ನೌಕರರ ಸೇವಾ ಸೌಲಭ್ಯಗಳ ತರಬೇತಿ</div></div>' +
+      '</div>' +
+      '<button class="btn btn-ghost btn-sm" data-action="sign-out">' + ICON.logout + ' ನಿರ್ಗಮನ</button>' +
+    '</div></div>' +
+    '<div class="reg-wrap">' +
+      regSteps(page) +
+      (REG_STATE.error ? '<div class="reg-alert"><b>' + esc(REG_STATE.error) + '</b></div>' : '') +
+      inner +
+    '</div>' +
+  '</div>';
+}
+function regSteps(page){
+  const items = [
+    { n:1, label:'ನೋಂದಣಿ' },
+    { n:2, label:'ಪೂರ್ವ ಪರೀಕ್ಷೆ' },
+    { n:3, label:'ಪರಿಶೀಲನೆ' }
+  ];
+  return '<div class="reg-steps">' + items.map(function(it){
+    const cls = page === it.n ? ' active' : (page > it.n ? ' done' : '');
+    return '<span class="reg-step' + cls + '"><span class="n">' + (page > it.n ? '✓' : it.n) + '</span>' + esc(it.label) + '</span>';
+  }).join('') + '</div>';
+}
+function regHero(t, isTest){
+  const period = t ? regPeriodText(t) : '';
+  return '<div class="reg-hero">' +
+    '<div class="rh-inst">' + esc(REG_INSTITUTE) + '</div>' +
+    '<div class="rh-title">' + esc(isTest ? REG_PAGE2_TITLE : REG_PAGE1_TITLE) + '</div>' +
+    (period ? '<div class="rh-date">' + esc(period) + '</div>' : '') +
+  '</div>';
+}
+function viewRegistration(u){
+  const t = getTraining(REG_STATE.trainingId) || regActiveTraining() || {};
+  let inner;
+  if(REG_STATE.page === 2) inner = regPageTwo(t);
+  else if(REG_STATE.page === 3) inner = regReview(t);
+  else inner = regPageOne(t);
+  return regShell(u, inner, REG_STATE.page);
+}
+function regField(f){
+  const v = str(REG_STATE.data[f.key]);
+  const bad = REG_STATE.fieldErrors[f.key];
+  let control = '';
+  if(f.type === 'radio'){
+    control = '<div class="rg-opts">' + f.options.map(function(o){
+      return '<label class="rg-opt">' +
+        '<input type="radio" name="reg_' + f.key + '" data-reg="' + f.key + '" value="' + esc(o) + '"' +
+          (v === o ? ' checked' : '') + '>' +
+        '<span>' + esc(o) + '</span></label>';
+    }).join('') + '</div>';
+  }else if(f.type === 'textarea'){
+    control = '<textarea data-reg="' + f.key + '" rows="3" placeholder="' + esc(f.placeholder || '') + '">' + esc(v) + '</textarea>';
+  }else{
+    control = '<input type="' + f.type + '" data-reg="' + f.key + '" value="' + esc(v) + '"' +
+      (f.autocomplete ? ' autocomplete="' + f.autocomplete + '"' : '') +
+      (f.type === 'tel' ? ' inputmode="tel" maxlength="20"' : '') +
+      (f.type === 'email' ? ' inputmode="email" autocapitalize="off" spellcheck="false"' : '') +
+      (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '') + '>';
+  }
+  return '<div class="rg-field' + (f.full ? ' full' : '') + (bad ? ' bad' : '') + '">' +
+    '<label class="rg-label">' + esc(f.label) + (f.required ? '<span class="req">*</span>' : '') + '</label>' +
+    control +
+    (bad ? '<div class="rg-err">' + esc(bad) + '</div>' : '') +
+  '</div>';
+}
+function regPageOne(t){
+  return regHero(t, false) +
+    '<div class="reg-card">' +
+      '<h2>ಭಾಗ 1 — ಶಿಕ್ಷಣಾರ್ಥಿ ಮಾಹಿತಿ</h2>' +
+      '<div class="rc-sub">* ಗುರುತಿಸಿದ ಎಲ್ಲಾ ಮಾಹಿತಿಯೂ ಕಡ್ಡಾಯ. ನಿಮ್ಮ ಸೇವಾ ದಾಖಲೆಗಳಿಗೆ ಹೊಂದುವಂತೆ ನಿಖರವಾಗಿ ಭರ್ತಿ ಮಾಡಿ.</div>' +
+      '<div class="reg-grid">' + REG_FIELDS.map(regField).join('') + '</div>' +
+    '</div>' +
+    '<div class="rg-actions">' +
+      '<span class="rg-note">ಮುಂದೆ ಹೋದರೂ ಭರ್ತಿ ಮಾಡಿದ ಮಾಹಿತಿ ಉಳಿಯುತ್ತದೆ — ಸಲ್ಲಿಸುವ ಮೊದಲು ಹಿಂದೆ ಬಂದು ತಿದ್ದಬಹುದು.</span>' +
+      '<button class="btn btn-primary" data-action="reg-next">ಮುಂದೆ →</button>' +
+    '</div>';
+}
+function regPageTwo(t){
+  const body = PRE_TEST_QUESTIONS.map(function(q, i){
+    const chosen = REG_STATE.answers[q.id] || '';
+    return '<div class="q-block">' +
+      '<div class="q-text"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) + '</div>' +
+      '<div class="rg-opts">' + q.options.map(function(o){
+        return '<label class="rg-opt">' +
+          '<input type="radio" name="pre_' + q.id + '" data-preq="' + q.id + '" value="' + esc(o.id) + '"' +
+            (chosen === o.id ? ' checked' : '') + '>' +
+          '<span>' + esc(o.text) + '</span></label>';
+      }).join('') + '</div>' +
+    '</div>';
+  }).join('');
+  return regHero(t, true) +
+    '<div class="reg-card">' +
+      '<h2>ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ</h2>' +
+      '<div class="rc-sub">ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ಒಂದೇ ಉತ್ತರ ಆಯ್ಕೆ ಮಾಡಿ. ಇದು ತರಬೇತಿಗೆ ಮೊದಲು ಇರುವ ಜ್ಞಾನವನ್ನು ದಾಖಲಿಸುವ ಪರೀಕ್ಷೆ — ಇದಕ್ಕೆ ಅಂಕ ನೀಡುವುದಿಲ್ಲ ಮತ್ತು ತರಬೇತಿಯ ಅಂತಿಮ ಫಲಿತಾಂಶದ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರುವುದಿಲ್ಲ.</div>' +
+      body +
+    '</div>' +
+    '<div class="rg-actions">' +
+      '<button class="btn btn-ghost" data-action="reg-back">← ಹಿಂದೆ</button>' +
+      '<button class="btn btn-primary" data-action="reg-review">ಪರಿಶೀಲಿಸಿ →</button>' +
+    '</div>';
+}
+function regReview(t){
+  const d = REG_STATE.data;
+  const rows = REG_FIELDS.map(function(f){
+    const v = str(d[f.key]).trim();
+    return '<div class="rv-row"><span class="k">' + esc(f.label) + '</span>' +
+      '<span class="v">' + (v ? esc(f.type === 'date' ? regDateText(v) : v) : '<span style="color:var(--red)">—</span>') + '</span></div>';
+  }).join('');
+  const answers = PRE_TEST_QUESTIONS.map(function(q, i){
+    const chosen = REG_STATE.answers[q.id] || '';
+    let text = '';
+    q.options.forEach(function(o){ if(o.id === chosen) text = o.text; });
+    return '<div class="rv-q"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) +
+      '<div class="a">' + esc(text || 'ಉತ್ತರಿಸಿಲ್ಲ') + '</div></div>';
+  }).join('');
+  return regHero(t, false) +
+    '<div class="reg-card">' +
+      '<div class="reg-review-h"><h2>ಭಾಗ 1 — ನೋಂದಣಿ ಮಾಹಿತಿ</h2>' +
+        '<button class="btn btn-ghost btn-sm" data-action="reg-edit-1">ತಿದ್ದುಪಡಿ ಮಾಡಿ</button></div>' +
+      '<div class="rv-grid">' + rows + '</div>' +
+    '</div>' +
+    '<div class="reg-card">' +
+      '<div class="reg-review-h"><h2>ಭಾಗ 2 — ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ ಉತ್ತರಗಳು</h2>' +
+        '<button class="btn btn-ghost btn-sm" data-action="reg-edit-2">ಉತ್ತರ ತಿದ್ದುಪಡಿ</button></div>' +
+      answers +
+    '</div>' +
+    '<div class="rg-actions">' +
+      '<button class="btn btn-ghost" data-action="reg-edit-2">← ಹಿಂದೆ</button>' +
+      '<button class="btn btn-primary" data-action="reg-submit"' + (REG_STATE.submitting ? ' disabled' : '') + '>' +
+        (REG_STATE.submitting ? 'ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…' : 'ಸಲ್ಲಿಸಿ ಮತ್ತು ಮುಂದುವರಿಯಿರಿ') + '</button>' +
+    '</div>';
+}
+function regRangoliSvg(){
+  let outer = '';
+  let inner = '';
+  for(let i = 0; i < 18; i++){
+    outer += '<ellipse class="fillp" cx="0" cy="-124" rx="15" ry="44" transform="rotate(' + (i * 20) + ')"/>';
+  }
+  for(let i = 0; i < 10; i++){
+    inner += '<path class="fillp" d="M0,-84 L15,-50 L0,-24 L-15,-50 Z" transform="rotate(' + (i * 36) + ')"/>';
+  }
+  return '<svg class="rangoli" viewBox="-240 -240 480 480" aria-hidden="true" focusable="false">' +
+    '<g class="rg-layer rg-slow">' + outer +
+      '<circle r="170"/><circle r="150"/><circle r="96" stroke-dasharray="4 8"/></g>' +
+    '<g class="rg-layer rg-slow rev">' + inner +
+      '<circle r="62"/><circle r="44" stroke-dasharray="3 6"/></g>' +
+    '<circle class="rg-core" r="24"/><circle class="rg-dot" r="5"/>' +
+  '</svg>';
+}
+function viewRegistrationWelcome(u){
+  const name = str(REG_STATE.data.participant_name).trim() || str(u.name).trim() || str(u.email).trim();
+  let petals = '';
+  for(let i = 0; i < 14; i++){
+    const left = ((i * 7.3) + 4) % 96;
+    const dur = 9 + ((i % 5) * 1.7);
+    const delay = (i * 0.63) % 7;
+    const dx = (((i % 3) - 1) * 40);
+    const w = 11 + (i % 4) * 3;
+    petals += '<span class="rg-petal" style="left:' + left.toFixed(2) + '%;width:' + w + 'px;height:' + Math.round(w * 1.5) + 'px;' +
+      '--dur:' + dur.toFixed(2) + 's;--delay:' + delay.toFixed(2) + 's;--dx:' + dx + 'px"></span>';
+  }
+  return '<div class="welcome" role="status" aria-live="polite">' +
+    regRangoliSvg() +
+    '<div class="rg-petals" aria-hidden="true">' + petals + '</div>' +
+    '<div class="welcome-card">' +
+      '<div class="wc-kicker">' + esc(REG_INSTITUTE) + '</div>' +
+      '<div class="welcome-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div>' +
+      '<h1 class="wc-1">ನೋಂದಣಿ ಯಶಸ್ವಿಯಾಗಿದೆ!</h1>' +
+      '<p class="wc-2">ಸ್ವಾಗತ, <strong>' + esc(name) + '</strong></p>' +
+      '<p class="wc-3">' + esc(REG_INSTITUTE) + '</p>' +
+      '<button class="btn btn-primary wc-btn" data-action="reg-continue">ಮುಂದುವರಿಯಿರಿ</button>' +
+    '</div>' +
+  '</div>';
+}
+
+/* ------------------------------------------------------------
+   admin — Participant Registrations & Pre-Training Assessment
+   ------------------------------------------------------------ */
+function regAllRows(){
+  return (DB.registrations || []).slice().sort(function(a, b){
+    return String(b.submittedAt || '').localeCompare(String(a.submittedAt || ''));
+  });
+}
+function regFilteredRows(){
+  const q = str(REG_STATE.adminQuery).trim().toLowerCase();
+  const tid = str(REG_STATE.adminTraining);
+  return regAllRows().filter(function(r){
+    if(tid && r.trainingId !== tid) return false;
+    if(!q) return true;
+    const hay = [r.participantName, r.kgid, r.mobile, r.department, r.accountEmail, r.personalEmail].join(' ').toLowerCase();
+    return hay.indexOf(q) >= 0;
+  });
+}
+function regAdminRowsHtml(){
+  const rows = regFilteredRows();
+  if(!rows.length){
+    return '<tr><td colspan="7"><div class="table-empty">ಇನ್ನೂ ಯಾವುದೇ ನೋಂದಣಿ ದಾಖಲಾಗಿಲ್ಲ.</div></td></tr>';
+  }
+  return rows.map(function(r, i){
+    return '<tr>' +
+      '<td>' + (i + 1) + '</td>' +
+      '<td class="td-name">' + esc(r.participantName || '—') + '</td>' +
+      '<td>' + esc(r.kgid || '—') + '</td>' +
+      '<td>' + esc(r.department || '—') + '</td>' +
+      '<td>' + esc(r.trainingTitle || r.trainingId) + '</td>' +
+      '<td>' + esc(regDateTimeText(r.submittedAt) || '—') + '</td>' +
+      '<td><button class="btn btn-ghost btn-sm" data-action="reg-view" data-id="' + esc(r.id) + '">' + ICON.eye + ' ವೀಕ್ಷಿಸಿ</button></td>' +
+    '</tr>';
+  }).join('');
+}
+function adminRegistrations(){
+  if(DB.registrationsAvailable === false){
+    return '<div class="card"><h2>ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ</h2>' +
+      '<div class="form-msg error show" style="margin-top:12px;">ನೋಂದಣಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127140000_participant_registration.sql ಅನ್ನು ಚಾಲನೆ ಮಾಡಿ, ನಂತರ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.</div>' +
+      '<p class="muted small" style="margin-top:10px;">ಉಳಿದ ಪೋರ್ಟಲ್ (ತರಬೇತಿ, ಫಲಿತಾಂಶ, ಪ್ರಮಾಣಪತ್ರ, ಹಿಮ್ಮಾಹಿತಿ) ಯಥಾವತ್ತಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ.</p></div>';
+  }
+  const all = regAllRows();
+  const filtered = regFilteredRows();
+  const counts = {};
+  all.forEach(function(r){ counts[r.trainingId] = (counts[r.trainingId] || 0) + 1; });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayCount = all.filter(function(r){ return String(r.submittedAt).slice(0, 10) === todayIso; }).length;
+
+  const cards = '<div class="stat-grid">' +
+    '<div class="stat navy"><div class="st-label">ಒಟ್ಟು ನೋಂದಣಿಗಳು</div><div class="st-value">' + all.length + '</div><div class="st-hint">ಎಲ್ಲಾ ತರಬೇತಿಗಳು</div></div>' +
+    '<div class="stat gold"><div class="st-label">ತರಬೇತಿಗಳು</div><div class="st-value">' + Object.keys(counts).length + '</div><div class="st-hint">ನೋಂದಣಿ ಇರುವ ತರಬೇತಿಗಳು</div></div>' +
+    '<div class="stat green"><div class="st-label">ಇಂದಿನ ನೋಂದಣಿ</div><div class="st-value">' + todayCount + '</div><div class="st-hint">ಇಂದು ಸಲ್ಲಿಸಿದವು</div></div>' +
+    '<div class="stat"><div class="st-label">ತೋರಿಸುತ್ತಿರುವುದು</div><div class="st-value" id="regAdminCount">' + filtered.length + '</div><div class="st-hint">ಫಿಲ್ಟರ್ ಅನ್ವಯ</div></div>' +
+  '</div>';
+
+  const trainingOpts = (DB.trainings || []).slice().map(function(t){
+    const n = counts[t.id] || 0;
+    return '<option value="' + esc(t.id) + '"' + (REG_STATE.adminTraining === t.id ? ' selected' : '') + '>' +
+      esc(t.title || t.id) + ' (' + n + ')</option>';
+  }).join('');
+
+  const filters = '<div class="reg-filter">' +
+    '<div class="rf"><label class="rg-label" for="regAdminQuery">ಹೆಸರು / ಕೆ.ಜಿ.ಐ.ಡಿ / ಮೊಬೈಲ್ ಹುಡುಕಿ</label>' +
+      '<input type="text" id="regAdminQuery" value="' + esc(REG_STATE.adminQuery) + '" placeholder="ಉದಾ: ರಮೇಶ್ ಅಥವಾ 1234567890"></div>' +
+    '<div class="rf"><label class="rg-label" for="regAdminTraining">ತರಬೇತಿ</label>' +
+      '<select id="regAdminTraining"><option value="">ಎಲ್ಲಾ ತರಬೇತಿಗಳು</option>' + trainingOpts + '</select></div>' +
+    '<div><button class="btn btn-primary" data-action="reg-export-xlsx">' + ICON.print +
+      ' <span id="regAdminExportLabel">Excel ಡೌನ್‌ಲೋಡ್ (' + filtered.length + ')</span></button></div>' +
+  '</div>';
+
+  const table = '<div class="table-wrap"><table class="data">' +
+    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇಲಾಖೆ</th><th>ತರಬೇತಿ</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th></th></tr></thead>' +
+    '<tbody id="regAdminRows">' + regAdminRowsHtml() + '</tbody>' +
+  '</table></div>';
+
+  const perTraining = Object.keys(counts).length ? '<div class="card card-soft" style="margin-top:16px;">' +
+    '<div class="small muted" style="margin-bottom:8px;">ತರಬೇತಿ ಪ್ರಕಾರ ಎಣಿಕೆ</div>' +
+    Object.keys(counts).map(function(tid){
+      const t = getTraining(tid);
+      return '<div class="del-row"><span class="del-txt">' + esc(t ? t.title : tid) + '</span><span class="badge blue">' + counts[tid] + '</span></div>';
+    }).join('') + '</div>' : '';
+
+  return cards +
+    '<div class="card">' +
+      '<div class="card-head"><div><h2 style="margin:0;">ನೋಂದಣಿ ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ</h2>' +
+        '<div class="small muted" style="margin-top:4px;">ಪ್ರತಿ ಶಿಕ್ಷಣಾರ್ಥಿಯೂ ಒಮ್ಮೆ ಮಾತ್ರ ನೋಂದಣಿ ಮಾಡುತ್ತಾರೆ; ಮರುಬಾರಿ ಸಲ್ಲಿಸಿದರೆ ಇದೇ ದಾಖಲೆ ನವೀಕರಣಗೊಳ್ಳುತ್ತದೆ.</div></div>' +
+      '</div>' +
+      filters + table + perTraining +
+    '</div>';
+}
+function regAdminView(id){
+  const r = (DB.registrations || []).filter(function(x){ return String(x.id) === String(id); })[0];
+  if(!r){ toast('ನೋಂದಣಿ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); return; }
+  const rows = REG_FIELDS.map(function(f){
+    const v = str(r[({
+      participant_name:'participantName', designation:'designation', designation_grade:'designationGrade',
+      qualification:'qualification', gender:'gender', caste_category:'casteCategory', department:'department',
+      mobile:'mobile', personal_email:'personalEmail', attendance_date:'attendanceDate',
+      attendance_time:'attendanceTime', service_join_date:'serviceJoinDate', kgid:'kgid',
+      appointment_type:'appointmentType', office_address:'officeAddress', office_phone:'officePhone',
+      office_email:'officeEmail', previous_training:'previousTraining'
+    })[f.key]]);
+    return '<div class="rv-row"><span class="k">' + esc(f.label) + '</span><span class="v">' +
+      esc(v || '—') + '</span></div>';
+  }).join('');
+  const answers = PRE_TEST_QUESTIONS.map(function(q, i){
+    let text = '';
+    const hit = (r.preAssessment || []).filter(function(a){ return a && (a.qid === q.id || a.questionId === q.id); })[0] ||
+                (r.preAssessment || [])[i];
+    if(hit) text = hit.optionText || hit.option_text || hit.answer || '';
+    return '<div class="rv-q"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) +
+      '<div class="' + (text ? 'a' : '') + '">' + esc(text || 'ಉತ್ತರಿಸಿಲ್ಲ') + '</div></div>';
+  }).join('');
+  openModal(
+    '<div class="card-head" style="margin-bottom:12px;">' +
+      '<div><h3 style="margin-bottom:4px;">' + esc(r.participantName || '—') + '</h3>' +
+      '<div class="small muted">' + esc(r.trainingTitle || r.trainingId) + '</div></div>' +
+      '<span class="badge blue">' + esc(regDateTimeText(r.submittedAt)) + '</span>' +
+    '</div>' +
+    '<h4 style="color:var(--navy);margin:6px 0 4px;">ನೋಂದಣಿ ಮಾಹಿತಿ</h4>' +
+    '<div class="rv-grid">' + rows + '</div>' +
+    '<h4 style="color:var(--navy);margin:16px 0 4px;">ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ — ಉತ್ತರಗಳು</h4>' +
+    '<div class="card-soft" style="font-size:13.5px;line-height:1.9;">' + answers + '</div>' +
+    '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+    true
+  );
+}
+
+/* ------------------------------------------------------------
+   Excel export — a real .xlsx (OOXML) written in the browser.
+   No library, no CDN, no download URL: the file is built from the
+   rows already on screen and handed to the browser as a blob.
+   ------------------------------------------------------------ */
+const REG_XLSX_COLUMNS = [
+  { h:'ಕ್ರ.ಸಂ.', w:8, num:true, get:function(r, i){ return String(i + 1); } },
+  { h:'ಹೆಸರು', w:30, get:function(r){ return r.participantName; } },
+  { h:'ಹುದ್ದೆ', w:26, get:function(r){ return r.designation; } },
+  { h:'ಹುದ್ದೆಯ ದರ್ಜೆ', w:14, get:function(r){ return r.designationGrade; } },
+  { h:'ವಿದ್ಯಾರ್ಹತೆ', w:20, get:function(r){ return r.qualification; } },
+  { h:'ಲಿಂಗ', w:12, get:function(r){ return r.gender; } },
+  { h:'ಜಾತಿ', w:18, get:function(r){ return r.casteCategory; } },
+  { h:'ಇಲಾಖೆ', w:28, get:function(r){ return r.department; } },
+  { h:'ವೈಯಕ್ತಿಕ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', w:18, get:function(r){ return r.mobile; } },
+  { h:'ವೈಯಕ್ತಿಕ ಇ-ಮೇಲ್', w:30, get:function(r){ return r.personalEmail; } },
+  { h:'ತರಬೇತಿಗೆ ಹಾಜರಾದ ದಿನಾಂಕ', w:18, get:function(r){ return regDateText(r.attendanceDate); } },
+  { h:'ತರಬೇತಿಗೆ ಹಾಜರಾದ ಸಮಯ', w:16, get:function(r){ return r.attendanceTime; } },
+  { h:'ಸರ್ಕಾರಿ ಸೇವೆಗೆ ಸೇರಿದ ದಿನಾಂಕ', w:20, get:function(r){ return regDateText(r.serviceJoinDate); } },
+  { h:'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ', w:18, get:function(r){ return r.kgid; } },
+  { h:'ನೇಮಕಾತಿ ವಿಧ', w:14, get:function(r){ return r.appointmentType; } },
+  { h:'ಕಛೇರಿ ಪೂರ್ಣ ವಿಳಾಸ', w:40, get:function(r){ return r.officeAddress; } },
+  { h:'ಕಛೇರಿ ದೂರವಾಣಿ ಸಂಖ್ಯೆ', w:20, get:function(r){ return r.officePhone; } },
+  { h:'ಕಛೇರಿ ಇ-ಮೇಲ್ ವಿಳಾಸ', w:30, get:function(r){ return r.officeEmail; } },
+  { h:'ಈ ಹಿಂದೆ ತರಬೇತಿ ಪಡೆದಿದ್ದೀರಾ?', w:16, get:function(r){ return r.previousTraining; } },
+  { h:'ತರಬೇತಿ ಶೀರ್ಷಿಕೆ', w:36, get:function(r){ return r.trainingTitle; } },
+  { h:'ತರಬೇತಿ ID', w:24, get:function(r){ return r.trainingId; } },
+  { h:'ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ', w:22, get:function(r){ return regDateTimeText(r.submittedAt); } }
+];
+PRE_TEST_QUESTIONS.forEach(function(q, i){
+  REG_XLSX_COLUMNS.push({
+    h:'ಪ್ರಶ್ನೆ ' + (i + 1) + ' ಉತ್ತರ', w:30,
+    get:function(r){
+      const list = r.preAssessment || [];
+      const hit = list.filter(function(a){ return a && a.qid === q.id; })[0] || list[i];
+      if(!hit) return '';
+      return hit.optionText || hit.option_text || hit.answer || '';
+    }
+  });
+});
+
+function regColName(n){
+  let s = '';
+  while(n > 0){
+    const m = (n - 1) % 26;
+    s = String.fromCharCode(65 + m) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+function regXml(v){
+  return String(v == null ? '' : v)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+function regSheetName(rows){
+  const raw = rows.length && rows[0].trainingTitle ? String(rows[0].trainingTitle) : 'Registrations';
+  const clean = raw.replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
+  return clean || 'Registrations';
+}
+function regXlsxSheetXml(rows, widths){
+  const header = REG_XLSX_COLUMNS.map(function(c){
+    return '<c r="' + regColName(REG_XLSX_COLUMNS.indexOf(c) + 1) + '1" s="1" t="inlineStr"><is><t xml:space="preserve">' + regXml(c.h) + '</t></is></c>';
+  }).join('');
+  const body = rows.map(function(r, ri){
+    return REG_XLSX_COLUMNS.map(function(c, ci){
+      const ref = regColName(ci + 1) + (ri + 2);
+      const v = c.get(r, ri);
+      const sv = v == null ? '' : String(v);
+      if(c.num && /^\d+$/.test(sv)) return '<c r="' + ref + '" s="3"><v>' + sv + '</v></c>';
+      return '<c r="' + ref + '" s="2" t="inlineStr"><is><t xml:space="preserve">' + regXml(sv) + '</t></is></c>';
+    }).join('');
+  }).map(function(cells, ri){
+    return '<row r="' + (ri + 2) + '">' + cells + '</row>';
+  }).join('');
+  const cols = widths.map(function(w, i){
+    return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+  }).join('');
+  const last = regColName(REG_XLSX_COLUMNS.length) + (rows.length + 1);
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0" tabSelected="1">' +
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
+        '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/>' +
+      '</sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="16"/>' +
+      '<cols>' + cols + '</cols>' +
+      '<sheetData><row r="1" ht="32" customHeight="1">' + header + '</row>' + body + '</sheetData>' +
+      '<autoFilter ref="A1:' + last + '"/>' +
+      '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
+    '</worksheet>';
+}
+function regXlsxStyles(){
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<fonts count="2">' +
+        '<font><sz val="11"/><color theme="1"/><name val="Nirmala UI"/><family val="2"/></font>' +
+        '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Nirmala UI"/><family val="2"/></font>' +
+      '</fonts>' +
+      '<fills count="3">' +
+        '<fill><patternFill patternType="none"/></fill>' +
+        '<fill><patternFill patternType="gray125"/></fill>' +
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF1D3557"/><bgColor indexed="64"/></patternFill></fill>' +
+      '</fills>' +
+      '<borders count="2">' +
+        '<border><left/><right/><top/><bottom/><diagonal/></border>' +
+        '<border><left style="thin"><color rgb="FFD9DEE7"/></left><right style="thin"><color rgb="FFD9DEE7"/></right>' +
+          '<top style="thin"><color rgb="FFD9DEE7"/></top><bottom style="thin"><color rgb="FFD9DEE7"/></bottom><diagonal/></border>' +
+      '</borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="4">' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
+      '</cellXfs>' +
+      '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+      '<dxfs count="0"/>' +
+    '</styleSheet>';
+}
+function regXlsxWorkbook(sheetName){
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets><sheet name="' + regXml(sheetName) + '" sheetId="1" r:id="rId1"/></sheets>' +
+      '<calcPr calcId="0"/>' +
+    '</workbook>';
+}
+const REG_XLSX_STATIC = {
+  contentTypes: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>',
+  rootRels: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>',
+  workbookRels: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>'
+};
+let regCrcTable = null;
+function regCrc32(bytes){
+  if(!regCrcTable){
+    regCrcTable = new Uint32Array(256);
+    for(let n = 0; n < 256; n++){
+      let c = n;
+      for(let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      regCrcTable[n] = c >>> 0;
+    }
+  }
+  let crc = 0xFFFFFFFF;
+  for(let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ regCrcTable[(crc ^ bytes[i]) & 0xFF];
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function regZip(files){
+  const encoder = new TextEncoder();
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosDate = (((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+  const chunks = [];
+  const central = [];
+  let offset = 0;
+  files.forEach(function(f){
+    const nameBytes = encoder.encode(f.name);
+    const data = f.bytes || encoder.encode(f.text || '');
+    const crc = regCrc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034B50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+
+    const cen = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cen.buffer);
+    cv.setUint32(0, 0x02014B50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cen.set(nameBytes, 46);
+
+    chunks.push(local, data);
+    central.push(cen);
+    offset += local.length + data.length;
+  });
+  let cenSize = 0;
+  central.forEach(function(c){ cenSize += c.length; });
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054B50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cenSize, true);
+  ev.setUint32(16, offset, true);
+
+  const all = chunks.concat(central, [end]);
+  let total = 0;
+  all.forEach(function(p){ total += p.length; });
+  const out = new Uint8Array(total);
+  let at = 0;
+  all.forEach(function(p){ out.set(p, at); at += p.length; });
+  return out;
+}
+function regXlsxBytes(rows){
+  const sheet = regXlsxSheetXml(rows, REG_XLSX_COLUMNS.map(function(c){ return c.w; }));
+  const files = [
+    { name:'[Content_Types].xml', text: REG_XLSX_STATIC.contentTypes },
+    { name:'_rels/.rels', text: REG_XLSX_STATIC.rootRels },
+    { name:'xl/workbook.xml', text: regXlsxWorkbook(regSheetName(rows)) },
+    { name:'xl/_rels/workbook.xml.rels', text: REG_XLSX_STATIC.workbookRels },
+    { name:'xl/styles.xml', text: regXlsxStyles() },
+    { name:'xl/worksheets/sheet1.xml', text: sheet }
+  ];
+  return regZip(files);
+}
+function regExportXlsx(){
+  const rows = regFilteredRows();
+  if(!rows.length){ toast('ರಫ್ತು ಮಾಡಲು ನೋಂದಣಿಗಳಿಲ್ಲ.', 'error'); return; }
+  try{
+    const bytes = regXlsxBytes(rows);
+    const blob = new Blob([bytes], {
+      type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'pre_training_registrations_' + stamp + '.xlsx';
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); }, 1500);
+    toast(rows.length + ' ನೋಂದಣಿಗಳನ್ನು Excel ಫೈಲ್ ಆಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.', 'ok');
+  }catch(e){
+    console.warn('[xlsx] export failed', e && e.message);
+    toast('ರಫ್ತು ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'error');
+  }
+}
+
+/* ------------------------------------------------------------
+   bindings
+   ------------------------------------------------------------ */
+function regPaintAdminRows(){
+  const tbody = document.getElementById('regAdminRows');
+  const rows = regFilteredRows();
+  if(tbody) tbody.innerHTML = regAdminRowsHtml();
+  const cnt = document.getElementById('regAdminCount');
+  if(cnt) cnt.textContent = String(rows.length);
+  const lbl = document.getElementById('regAdminExportLabel');
+  if(lbl) lbl.textContent = 'Excel ಡೌನ್‌ಲೋಡ್ (' + rows.length + ')';
+}
+function bindRegistrationInputs(){
+  $$('[data-reg]').forEach(function(el){
+    const apply = function(){
+      const k = el.getAttribute('data-reg');
+      REG_STATE.data[k] = el.value;
+      if(REG_STATE.fieldErrors[k]) delete REG_STATE.fieldErrors[k];
+      regSaveDraftSoon();
+    };
+    el.addEventListener('input', apply);
+    el.addEventListener('change', apply);
+  });
+  $$('[data-preq]').forEach(function(el){
+    el.addEventListener('change', function(){
+      REG_STATE.answers[el.getAttribute('data-preq')] = el.value;
+      regSaveDraftSoon();
+    });
+  });
+  const fq = document.getElementById('regAdminQuery');
+  if(fq){
+    fq.addEventListener('input', function(){
+      REG_STATE.adminQuery = fq.value;
+      regPaintAdminRows();
+    });
+  }
+  const ft = document.getElementById('regAdminTraining');
+  if(ft){
+    ft.addEventListener('change', function(){
+      REG_STATE.adminTraining = ft.value;
+      regPaintAdminRows();
+    });
+  }
 }
 
 function init(){
