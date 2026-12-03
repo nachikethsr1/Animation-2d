@@ -1348,7 +1348,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-11-29 · participant registration + pre-test';
+const APP_BUILD = '2026-11-29 · registration gate live';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -4560,6 +4560,10 @@ function adminSettings(){
       '<div><b>English:</b> ' + esc(INSTITUTE_EN) + '</div>' +
       '<div><b>ನಿರ್ವಾಹಕರು:</b> Savita K. H. — ಉಪ ಪ್ರಾಂಶುಪಾಲರು / Vice Principal</div>' +
       '<div><b>Build:</b> ' + esc(APP_BUILD) + '</div>' +
+      '<div><b>ನೋಂದಣಿ ಕೋಷ್ಟಕ:</b> ' + (DB.registrationsAvailable === false
+        ? '<span class="badge red">ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127140000_participant_registration.sql ಚಾಲನೆ ಮಾಡಿ</span>'
+        : '<span class="badge green">ಸಿದ್ಧ</span>') + '</div>' +
+      '<div><b>ನೋಂದಣಿಗಳು:</b> ' + (DB.registrations || []).length + '</div>' +
     '</div>' +
   '</div>' +
   '<div class="card" style="margin-bottom:18px;">' +
@@ -6835,6 +6839,10 @@ function regRecordFor(userId, trainingId){
 }
 function regGateActive(u){
   if(!u || u.role === 'admin') return false;
+  /* the write RPC refuses an unapproved account, so such a participant must
+     never be parked on a form they cannot submit — the portal behaves exactly
+     as it did before for them and the gate appears once the office approves */
+  if(String(u.status || '') !== 'approved') return false;
   if(REG_STATE.success || REG_STATE.allowPass) return false;
   if(!DataStore.loaded) return false;
   if(DB.registrationsAvailable === false) return false;
