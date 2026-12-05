@@ -28,7 +28,8 @@ private file storage.
 | `trainings` | a training programme: title, start/end dates, feedback notice, ಭಾಗ-1/ಭಾಗ-2 questions, publish flag and the `archived` soft-delete flag |
 | `training_questions` | the assessment paper for a training (no answer key) |
 | `submissions` | one marked paper per student per training |
-| `certificates` | issued certificate register (`serial` = `DTI-BNG-YYYY-NNNN`) |
+| `certificates` | issued certificate register (`serial` = `DTI-BNG-YYYY-NNNN`); a row is written only by an approval, never by the marking RPC |
+| `certificate_requests` | one row per submission: `pending` / `approved` / `rejected`, the decision, the reason and the "may ask again" switch |
 | `participant_registrations` | one row per participant **per training**: the 18 registration fields plus the ten pre-training answers (`pre_assessment` jsonb) |
 | `portal_settings`, `certificate_design` | single-row settings and the certificate template |
 
@@ -38,8 +39,18 @@ from the browser: only the `security definer` RPCs read it.
 ### RPCs
 
 * `submit_assessment(p_training_id, p_answers, p_feedback, p_official_name, p_kgid, p_email)`
-  — marks the paper server-side, records the submission, mints the certificate
-  serial, and returns `marks`, `percentage`, `passed`, `certificate_serial`.
+  — marks the paper server-side, records the submission, and returns `marks`,
+  `percentage`, `passed`. It no longer mints a certificate (`certificate_serial`
+  stays `null`): the paper is issued by an approval.
+* `request_certificate(p_submission_id)` — the participant asks for the
+  certificate of their own passed submission. Re-checks ownership, the pass
+  status and the previous decision, so a duplicate request and a request for
+  somebody else's paper are both refused server side.
+* `review_certificate_request(p_request_id, p_approve, p_reason)` — admin only.
+  Approving mints the serial and inserts the `certificates` row in the same
+  transaction; rejecting stores the (optional) reason and allows a new request.
+* `admin_set_resubmission(p_request_id, p_allow)` — admin only, decides whether a
+  rejected participant may ask again.
 * `admin_save_answer_key(p_training_id, p_answer_key)` — admin only.
 * `admin_set_profile_status(p_profile_id, p_status)` — admin only.
 * `submit_participant_registration(p_training_id, p_payload)` — the only write
@@ -363,6 +374,43 @@ on demand.
 the table, its RLS policies and the RPC. **Run it before uploading this file**:
 without the migration a training save drops the new column automatically (the
 write retries without it), but the registration pages stay dormant.
+
+## Certificate approval — ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ
+
+A passing participant no longer receives a certificate. They receive a *request*:
+
+1. **Participant.** Stage 5 (and the dashboard card) offers
+   `ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ`. After the click the screen shows
+   `ಅನುಮೋದನೆ ಬಾಕಿ`, the submission time and the sentence *“Your certificate
+   request has been submitted and is waiting for Vice Principal approval.”*
+   Nothing can be viewed, printed or downloaded while the request is pending.
+   A rejection shows the reason verbatim; if the office has allowed it, the
+   participant may ask again (the same row is reopened, `request_count` + 1).
+2. **Vice Principal.** Admin → `ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ` lists the requests
+   (counts for pending / approved / rejected, search by name, e-mail or KGID,
+   status filter). `ಪರಿಶೀಲಿಸಿ` opens the review panel with the participant, the
+   training, the marks and the request date; the decision is
+   `ಅನುಮೋದಿಸಿ` or `ತಿರಸ್ಕರಿಸಿ (ಕಾರಣ ಸಹಿತ)` with an optional reason. The admin
+   dashboard also announces pending requests with a link to the section.
+3. **After approval.** Only then does `certificates` get a row (serial
+   `DTI-BNG-YYYY-NNNN`), and the participant's stage 5 shows the same design as
+   before plus `ಪ್ರಮಾಣಪತ್ರ ಡೌನ್‌ಲೋಡ್ / ಮುದ್ರಿಸಿ`. If the browser still holds the
+   old state, `↻ ಸ್ಥಿತಿ ನೋಡಿ / Refresh` reloads it.
+
+Both writes are `security definer` RPCs, so the browser cannot approve anything,
+and `certificate_requests` has a single policy — read your own row, or every row
+if you are an administrator. Certificates are drawn in the browser from the
+administrator's design, so no certificate file is ever written to the private
+`certificate-assets` bucket: there is no early download link to protect, and the
+bucket's four policies are untouched. Certificates issued before this workflow
+existed are kept as they are (their rows are never rewritten) and are reused if
+such a submission is ever approved.
+
+`supabase/migrations/20261127150000_certificate_approval.sql` adds the table, its
+policy, the three RPCs and the two-line change to `submit_assessment`. **Run it
+before uploading this file.** Without it the portal keeps working exactly as
+before (a passed participant sees the old certificate screen and the admin
+section says which migration is missing), so a browser is never trapped.
 
 ## Participant details and Designation
 

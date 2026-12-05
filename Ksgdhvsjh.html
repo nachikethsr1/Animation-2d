@@ -1142,6 +1142,14 @@ textarea.q-big{min-height:200px;line-height:1.9;}
   .welcome .rg-slow{animation:none !important;}
   .rg-petal{display:none !important;}
 }
+/* ---- certificate approval gate (participant side) ---- */
+.cert-gate{max-width:760px;margin:22px auto;text-align:center;}
+.cert-gate .cg-icon{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F4F1E8;color:var(--navy);}
+.cert-gate h2{margin:0 0 8px;color:var(--navy);}
+.cert-gate .req-status{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0 14px;}
+.cert-gate .cert-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 6px;}
+.cert-gate .cert-en{color:var(--muted);font-size:13px;margin:2px 0 0;}
+.cert-gate .cert-reason{margin:10px auto 0;max-width:56ch;text-align:left;}
 </style>
 <!-- supabase-js v2.45.4, vendored next to this page (110 KB, unmodified npm
      build: dist/umd/supabase.js). It is loaded WITHOUT defer/async so
@@ -1348,7 +1356,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-11-29 · registration gate live';
+const APP_BUILD = '2026-11-29 · certificate approval';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -1474,6 +1482,8 @@ function emptyDB(){
     registrations:[],
     registrationsAvailable:true,
     certificates:[],
+    certRequests:[],
+    certRequestsAvailable:true,
     session:null,
     settings:{ defaultPassing:70 }
   };
@@ -1684,7 +1694,15 @@ function dataErrorMessage(err){
     'answer-key-missing': 'ಈ ತರಬೇತಿಯ ಉತ್ತರ ಕೀ ಸಂರಚಿಸಿಲ್ಲ. ನಿರ್ವಾಹಕರನ್ನು ಸಂಪರ್ಕಿಸಿ.',
     'not-admin': 'ಈ ಕ್ರಿಯೆ ನಿರ್ವಾಹಕರಿಗೆ ಮಾತ್ರ.',
     'invalid-status': 'ಅಮಾನ್ಯ ಸ್ಥಿತಿ.',
-    'profile-not-found': 'ಖಾತೆ ಕಂಡುಬಂದಿಲ್ಲ.'
+    'profile-not-found': 'ಖಾತೆ ಕಂಡುಬಂದಿಲ್ಲ.',
+    'already-requested': 'ಈ ತರಬೇತಿಗೆ ನೀವು ಈಗಾಗಲೇ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿದ್ದೀರಿ — ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ.',
+    'already-approved': 'ಈ ಪ್ರಮಾಣಪತ್ರ ಈಗಾಗಲೇ ಅನುಮೋದಿಸಲಾಗಿದೆ.',
+    'resubmission-not-allowed': 'ಮರು ಕೋರಿಕೆ ಸಲ್ಲಿಸಲು ಅನುಮತಿ ಇಲ್ಲ. ಸಂಸ್ಥೆಯ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+    'not-passed': 'ಉತ್ತೀರ್ಣರಾದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರಕ್ಕೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಬಹುದು.',
+    'submission-not-found': 'ಫಲಿತಾಂಶ ಕಂಡುಬಂದಿಲ್ಲ.',
+    'request-not-found': 'ಕೋರಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.',
+    'request-already-decided': 'ಈ ಕೋರಿಕೆಯ ನಿರ್ಧಾರ ಈಗಾಗಲೇ ಆಗಿದೆ.',
+    'request-not-rejected': 'ತಿರಸ್ಕೃತ ಕೋರಿಕೆಗಳಿಗೆ ಮಾತ್ರ ಇದು ಅನ್ವಯ.'
   };
   if(map[msg]) return map[msg];
   if(code === '23505' || msg.indexOf('duplicate key') > -1){
@@ -2261,6 +2279,48 @@ function loadCertificatesForRead(){
     .then(function(rows){ DB.certificates = (rows || []).map(certificateFromRow); return DB.certificates; });
 }
 
+/* Certificate approval: one row per submission, owned by the participant,
+   decided by the administrator. Read-only from the browser — both writes go
+   through security definer RPCs, so a participant cannot approve anything. */
+function certificateRequestFromRow(row){
+  return {
+    id: row.id,
+    submissionId: row.submission_id,
+    userId: row.user_id,
+    trainingId: row.training_id,
+    studentName: row.student_name || '',
+    accountEmail: row.account_email || '',
+    status: row.status || 'pending',
+    requestedAt: row.requested_at || '',
+    requestCount: Number(row.request_count) || 1,
+    decidedAt: row.decided_at || '',
+    decidedBy: row.decided_by || '',
+    rejectionReason: row.rejection_reason || '',
+    resubmitAllowed: !!row.resubmit_allowed,
+    certificateId: row.certificate_id || null
+  };
+}
+function loadCertificateRequestsForRead(){
+  if(!sb) return Promise.resolve([]);
+  return sb.from('certificate_requests').select('*')
+    .order('requested_at', { ascending:false })
+    .then(unwrap)
+    .then(function(rows){
+      DB.certRequests = (rows || []).map(certificateRequestFromRow);
+      DB.certRequestsAvailable = true;
+      return DB.certRequests;
+    })
+    .catch(function(err){
+      /* the approval migration may not be applied yet — the rest of the
+         portal keeps working and the student screen falls back to the old
+         behaviour instead of locking anybody out */
+      DB.certRequests = DB.certRequests || [];
+      DB.certRequestsAvailable = false;
+      console.warn('[certificate_requests] unavailable', err && (err.message || err.code));
+      return DB.certRequests;
+    });
+}
+
 function profileRowToAccount(r){
   return {
     _id: r.id,
@@ -2438,6 +2498,7 @@ function reloadPortalData(){
         loadSubmissionsForRead(),
         loadRegistrationsForRead(),
         loadCertificatesForRead(),
+        loadCertificateRequestsForRead(),
         loadProfilesForAdmin(),
         loadPortalSettings(),
         loadCertificateDesign()
@@ -2526,6 +2587,7 @@ function bindPostRender(){
   });
 
   bindRegistrationInputs();
+  bindCertApprovalInputs();
 
   /* ---- ಭಾಗ-1 editor: day / date / session range, Edit for All or One --- */
   $$('[data-p1]').forEach(el => {
@@ -2949,7 +3011,8 @@ function viewStudentDashboard(u, subs, certs, latest){
       '<div class="tc-foot">' +
         (sub
           ? '<button class="btn btn-primary" data-action="open-training" data-id="' + esc(t.id) + '">ಫಲಿತಾಂಶ ನೋಡಿ</button>' +
-            '<span class="muted small">ಅಂಕಗಳು: <b>' + sub.result.marks + '/' + sub.result.total + '</b> · ' + sub.result.pct + '%</span>'
+            '<span class="muted small">ಅಂಕಗಳು: <b>' + sub.result.marks + '/' + sub.result.total + '</b> · ' + sub.result.pct + '%</span>' +
+            studentCertPill(sub)
           : '<button class="btn btn-primary" data-action="open-training" data-id="' + esc(t.id) + '">ತರಬೇತಿ ಪ್ರಾರಂಭಿಸಿ</button>') +
       '</div>' +
     '</div>';
@@ -3381,18 +3444,62 @@ function stageResult(t, sub){
     '</div>';
 }
 
-/* ---------- STAGE 5 : CERTIFICATE ---------- */
-function stageCertificate(t, sub){
-  if(!sub || !sub.result.passed){
-    return '<div class="card center">' +
-      '<h2>ಪ್ರಮಾಣಪತ್ರ ಲಭ್ಯವಿಲ್ಲ</h2>' +
-      '<p class="muted">ಉತ್ತೀರ್ಣ ಮಿತಿಯನ್ನು ತಲುಪಿದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ನೀಡಲಾಗುತ್ತದೆ.</p>' +
-      '<button class="btn btn-ghost" data-action="goto-stage" data-n="4">ಫಲಿತಾಂಶ ನೋಡಿ</button>' +
-    '</div>';
-  }
-  const cert = DB.certificates.find(c => c.submissionId === sub.id);
-  const certNo = cert ? cert.number : '—';
+/* ---------- STAGE 5 : CERTIFICATE -----------------------------------
+   A participant who passes owns a request, not a certificate. The Vice
+   Principal approves or rejects that request; the serial is minted by
+   public.review_certificate_request() inside the approval transaction, so
+   before that decision there is no certificate to show, print or download.
+   ------------------------------------------------------------------- */
+const CERT_REQ_LABEL = { pending:'ಅನುಮೋದನೆ ಬಾಕಿ', approved:'ಅನುಮೋದಿಸಲಾಗಿದೆ', rejected:'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ' };
+const CERT_REQ_SENT_EN = 'Your certificate request has been submitted and is waiting for Vice Principal approval.';
 
+function certReqBadge(status){
+  const cls = status === 'approved' ? 'green' : (status === 'rejected' ? 'red' : 'gold');
+  return '<span class="badge ' + cls + '">' + esc(CERT_REQ_LABEL[status] || status) + '</span>';
+}
+function certRequestFor(submissionId){
+  const list = (DB.certRequests || []).filter(function(r){
+    return String(r.submissionId) === String(submissionId);
+  });
+  list.sort(function(a, b){ return String(b.requestedAt).localeCompare(String(a.requestedAt)); });
+  return list[0] || null;
+}
+function certReqErrorMessage(err){
+  const msg = String((err && err.message) || '');
+  const map = {
+    'already-requested': 'ಈ ತರಬೇತಿಗೆ ನೀವು ಈಗಾಗಲೇ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿದ್ದೀರಿ — ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ.',
+    'already-approved': 'ಈ ಪ್ರಮಾಣಪತ್ರ ಈಗಾಗಲೇ ಅನುಮೋದಿಸಲಾಗಿದೆ.',
+    'resubmission-not-allowed': 'ಮರು ಕೋರಿಕೆ ಸಲ್ಲಿಸಲು ಅನುಮತಿ ಇಲ್ಲ. ಸಂಸ್ಥೆಯ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.',
+    'not-passed': 'ಉತ್ತೀರ್ಣರಾದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರಕ್ಕೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಬಹುದು.',
+    'submission-not-found': 'ಫಲಿತಾಂಶ ಕಂಡುಬಂದಿಲ್ಲ.',
+    'request-not-found': 'ಕೋರಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.',
+    'request-already-decided': 'ಈ ಕೋರಿಕೆಯ ನಿರ್ಧಾರ ಈಗಾಗಲೇ ಆಗಿದೆ.',
+    'request-not-rejected': 'ತಿರಸ್ಕೃತ ಕೋರಿಕೆಗಳಿಗೆ ಮಾತ್ರ ಇದು ಅನ್ವಯ.'
+  };
+  if(map[msg]) return map[msg];
+  return dataErrorMessage(err);
+}
+
+/* Which paper may be drawn for this submission right now. */
+function studentCertState(sub){
+  if(!sub || !sub.result || !sub.result.passed) return 'not-passed';
+  if((DB.certificates || []).some(function(c){ return String(c.submissionId) === String(sub.id); })) return 'issued';
+  if(DB.certRequestsAvailable === false) return 'legacy';
+  const req = certRequestFor(sub.id);
+  return req ? req.status : 'none';
+}
+function studentCertPill(sub){
+  const st = studentCertState(sub);
+  if(st === 'issued')   return '<span class="badge green">ಪ್ರಮಾಣಪತ್ರ ಸಿದ್ಧ</span>';
+  if(st === 'pending')  return '<span class="badge gold">ಪ್ರಮಾಣಪತ್ರ: ಅನುಮೋದನೆ ಬಾಕಿ</span>';
+  if(st === 'rejected') return '<span class="badge red">ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ತಿರಸ್ಕೃತ</span>';
+  if(st === 'none')     return '<button class="btn btn-ghost btn-sm" data-action="open-cert-stage" data-id="' + esc(sub.id) + '">ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ</button>';
+  return '';
+}
+
+/* the paper itself — unchanged design, only reachable once it exists */
+function issuedCertificate(t, sub, cert){
+  const certNo = cert ? cert.number : '—';
   /* the download button only appears when the administrator's design and its
      background are actually on screen — no printing a substitute */
   const ready = certificateRenderMode() !== 'pending';
@@ -3406,6 +3513,87 @@ function stageCertificate(t, sub){
       '<button class="btn btn-ghost" data-action="goto-stage" data-n="4">← ಫಲಿತಾಂಶ</button>' +
       '<button class="btn btn-ghost" data-action="student-nav" data-to="dashboard">ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</button>' +
     '</div>';
+}
+
+function stageCertificate(t, sub){
+  if(!sub || !sub.result.passed){
+    return '<div class="card center">' +
+      '<h2>ಪ್ರಮಾಣಪತ್ರ ಲಭ್ಯವಿಲ್ಲ</h2>' +
+      '<p class="muted">ಉತ್ತೀರ್ಣ ಮಿತಿಯನ್ನು ತಲುಪಿದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ನೀಡಲಾಗುತ್ತದೆ.</p>' +
+      '<button class="btn btn-ghost" data-action="goto-stage" data-n="4">ಫಲಿತಾಂಶ ನೋಡಿ</button>' +
+    '</div>';
+  }
+
+  const cert = (DB.certificates || []).filter(function(c){ return String(c.submissionId) === String(sub.id); })[0];
+  if(cert) return issuedCertificate(t, sub, cert);
+
+  /* approval table not deployed on this project: keep the old behaviour */
+  if(DB.certRequestsAvailable === false) return issuedCertificate(t, sub, null);
+
+  const req = certRequestFor(sub.id);
+  const refresh = '<button class="btn btn-ghost btn-sm no-print" data-action="cert-request-refresh">↻ ಸ್ಥಿತಿ ನೋಡಿ / Refresh</button>';
+  const back = '<div class="cert-toolbar no-print">' +
+      '<button class="btn btn-ghost" data-action="goto-stage" data-n="4">← ಫಲಿತಾಂಶ</button>' +
+      '<button class="btn btn-ghost" data-action="student-nav" data-to="dashboard">ಡ್ಯಾಶ್‌ಬೋರ್ಡ್</button>' +
+    '</div>';
+
+  if(!req){
+    return '<div class="card cert-gate">' +
+      '<div class="cg-icon">' + ICON.cert + '</div>' +
+      '<h2>ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ</h2>' +
+      '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ನೀವು ಈ ತರಬೇತಿಯ ಮೌಲ್ಯಮಾಪನದಲ್ಲಿ ಉತ್ತೀರ್ಣರಾಗಿದ್ದೀರಿ. ಪ್ರಮಾಣಪತ್ರ ಪಡೆಯಲು ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ — ಉಪ ಪ್ರಾಂಶುಪಾಲರು ಅನುಮೋದಿಸಿದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ಲಭ್ಯವಾಗುತ್ತದೆ.</p>' +
+      '<p class="cert-en">The request is reviewed by the Vice Principal before the certificate is issued.</p>' +
+      '<div class="cert-actions">' +
+        '<button class="btn btn-primary" data-action="cert-request" data-id="' + esc(sub.id) + '">' + ICON.cert + '<span>ಪ್ರಮಾಣಪತ್ರಕ್ಕೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ</span></button>' +
+      '</div>' +
+      back +
+    '</div>';
+  }
+
+  if(req.status === 'pending'){
+    return '<div class="card cert-gate">' +
+      '<div class="cg-icon">' + ICON.cert + '</div>' +
+      '<h2>ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ</h2>' +
+      '<div class="req-status">' + certReqBadge('pending') +
+        '<span class="small muted">ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ: ' + esc(fmtDateTime(req.requestedAt)) + '</span></div>' +
+      '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ನಿಮ್ಮ ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ ಮತ್ತು ಉಪ ಪ್ರಾಂಶುಪಾಲರ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ.</p>' +
+      '<p class="cert-en">' + esc(CERT_REQ_SENT_EN) + '</p>' +
+      '<div class="cert-actions">' + refresh + '</div>' +
+      back +
+    '</div>';
+  }
+
+  if(req.status === 'rejected'){
+    const why = str(req.rejectionReason).trim();
+    return '<div class="card cert-gate">' +
+      '<div class="cg-icon">' + ICON.warn + '</div>' +
+      '<h2>ಕೋರಿಕೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ</h2>' +
+      '<div class="req-status">' + certReqBadge('rejected') +
+        '<span class="small muted">' + esc(fmtDateTime(req.decidedAt || req.requestedAt)) + '</span></div>' +
+      (why
+        ? '<div class="cert-reason"><div class="form-msg error show" style="text-align:left;">ಕಾರಣ: ' + esc(why) + '</div></div>'
+        : '<p class="muted small">ಉಪ ಪ್ರಾಂಶುಪಾಲರು ಕಾರಣ ನೀಡಿಲ್ಲ. ಹೆಚ್ಚಿನ ಮಾಹಿತಿಗಾಗಿ ಸಂಸ್ಥೆಯ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.</p>') +
+      (req.resubmitAllowed
+        ? '<p class="muted" style="max-width:62ch;margin:12px auto 0;">ಸರಿಪಡಿಸಿದ ನಂತರ ಮತ್ತೊಮ್ಮೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಬಹುದು.</p>' +
+          '<div class="cert-actions">' +
+            '<button class="btn btn-primary" data-action="cert-request" data-id="' + esc(sub.id) + '">' + ICON.cert + '<span>ಮತ್ತೊಮ್ಮೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ</span></button>' +
+            refresh +
+          '</div>'
+        : '<p class="muted small" style="margin:12px auto 0;">ಮತ್ತೊಮ್ಮೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಲು ಸಂಸ್ಥೆಯ ಕಚೇರಿಯ ಅನುಮತಿ ಬೇಕು.</p>' +
+          '<div class="cert-actions">' + refresh + '</div>') +
+      back +
+    '</div>';
+  }
+
+  /* approved, but this browser has not received the certificate row yet */
+  return '<div class="card cert-gate">' +
+    '<div class="cg-icon">' + ICON.cert + '</div>' +
+    '<h2>ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದಿಸಲಾಗಿದೆ</h2>' +
+    '<div class="req-status">' + certReqBadge('approved') + '</div>' +
+    '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ಉಪ ಪ್ರಾಂಶುಪಾಲರು ಕೋರಿಕೆಯನ್ನು ಅನುಮೋದಿಸಿದ್ದಾರೆ. ಪ್ರಮಾಣಪತ್ರ ಸಿದ್ಧವಾಗಿದೆ — ಸ್ಥಿತಿ ನೋಡಿ ಬಟನ್ ಒತ್ತಿ.</p>' +
+    '<div class="cert-actions">' + refresh + '</div>' +
+    back +
+  '</div>';
 }
 
 /* The participant's designation: the one stored with the submission (the
@@ -3567,8 +3755,9 @@ function submitAssessment(){
   const details = state.draft.details || {};
 
   /* Marking happens ONLY inside the submit_assessment RPC: the answer key
-     never reaches the browser, and the certificate serial is minted in
-     the same transaction. */
+     never reaches the browser. The certificate is NOT minted here any more —
+     a passing participant requests it and the Vice Principal approves that
+     request, which is the only place a serial is minted. */
   showStageMsg('ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…', 'ok');
   toast('ಪರೀಕ್ಷೆ ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…', 'info');
 
@@ -3636,6 +3825,7 @@ function viewAdminShell(u){
     { k:'registrations',label:'ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ', icon:ICON.users },
     { k:'feedback',    label:'ಪ್ರತಿಕ್ರಿಯೆ',      icon:ICON.feedback },
     { k:'certificates',label:'ಪ್ರಮಾಣಪತ್ರಗಳು',   icon:ICON.cert },
+    { k:'certapprovals',label:'ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ', icon:ICON.cert },
     { k:'accounts',   label:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು', icon:ICON.users },
     { k:'certdesigner',label:'Certificate Designer', icon:ICON.cert },
     { k:'backup',      label:'ಡೇಟಾ ಬ್ಯಾಕಪ್',   icon:ICON.settings },
@@ -3655,6 +3845,7 @@ function viewAdminShell(u){
   else if(state.adminSection === 'registrations') body = adminRegistrations();
   else if(state.adminSection === 'feedback') body = adminFeedback();
   else if(state.adminSection === 'certificates') body = adminCertificates();
+  else if(state.adminSection === 'certapprovals') body = adminCertApprovals();
   else if(state.adminSection === 'accounts') body = adminStudentAccounts();
   else if(state.adminSection === 'certdesigner') body = adminCertDesigner();
   else if(state.adminSection === 'backup') body = adminBackup();
@@ -3709,8 +3900,21 @@ function adminOverview(){
       ).join('')
     : '<tr><td colspan="5"><div class="table-empty">ಇನ್ನೂ ಯಾವುದೇ ಸಲ್ಲಿಕೆಗಳು ಇಲ್ಲ.</div></td></tr>';
 
+  const pendingCerts = (DB.certRequests || []).filter(function(r){ return r.status === 'pending'; }).length;
+  const certBanner = pendingCerts
+    ? '<div class="card" style="margin-bottom:16px;border-color:#E7D9B4;background:#FCF8EC;">' +
+        '<div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<div class="strong" style="color:var(--navy);">ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ ಬಾಕಿ — ' + pendingCerts + '</div>' +
+            '<div class="small muted">' + pendingCerts + ' ಕೋರಿಕೆ(ಗಳು) ಉಪ ಪ್ರಾಂಶುಪಾಲರ ನಿರ್ಧಾರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿವೆ.</div>' +
+          '</div>' +
+          '<button class="btn btn-primary btn-sm" data-action="admin-nav" data-to="certapprovals">ಪರಿಶೀಲಿಸಿ</button>' +
+        '</div>' +
+      '</div>' : '';
+
   return '' +
   '<div class="page-head"><h2>ಸಾರಾಂಶ</h2><div class="ph-sub">ಸಂಸ್ಥೆಯ ತರಬೇತಿ ಚಟುವಟಿಕೆಗಳ ಒಟ್ಟು ಮಾಹಿತಿ</div></div>' +
+  certBanner +
   '<div class="stat-grid">' +
     '<div class="stat navy"><div class="st-label">ಒಟ್ಟು ತರಬೇತಿಗಳು</div><div class="st-value">' + totalTrainings + '</div><div class="st-hint">ಸಕ್ರಿಯ ಕಾರ್ಯಕ್ರಮಗಳು</div></div>' +
     '<div class="stat gold"><div class="st-label">ಒಟ್ಟು ಭಾಗವಹಿಸುವವರು</div><div class="st-value">' + totalParticipants + '</div><div class="st-hint">ವಿವಿಧ ಶಿಬಿರಾರ್ಥಿಗಳು</div></div>' +
@@ -4548,6 +4752,227 @@ function adminCertificates(){
     '<thead><tr><th>ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ</th><th>ವಿದ್ಯಾರ್ಥಿ</th><th>ಹುದ್ದೆ</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ತರಬೇತಿ</th><th>ಅಂಕಗಳು</th><th>ಶೇಕಡಾವಾರು</th><th>ನೀಡಿದ ದಿನಾಂಕ</th></tr></thead>' +
     '<tbody>' + rows + '</tbody>' +
   '</table></div></div>';
+}
+
+/* ============================================================
+   CERTIFICATE APPROVAL — the Vice Principal's side
+   ============================================================ */
+const CR_STATE = { filter:'pending', query:'', view:null, reasoning:null, reason:'', busy:false };
+
+function crSubmission(req){
+  return (DB.submissions || []).filter(function(s){ return String(s.id) === String(req.submissionId); })[0] || null;
+}
+function crRows(){
+  return (DB.certRequests || []).slice().sort(function(a, b){
+    return String(b.requestedAt).localeCompare(String(a.requestedAt));
+  });
+}
+function crFiltered(){
+  const q = str(CR_STATE.query).trim().toLowerCase();
+  return crRows().filter(function(r){
+    if(CR_STATE.filter !== 'all' && r.status !== CR_STATE.filter) return false;
+    if(!q) return true;
+    const sub = crSubmission(r);
+    const t = getTraining(r.trainingId);
+    const hay = [r.studentName, r.accountEmail, (sub && sub.kgid) || '', r.trainingId, t ? t.title : '']
+      .join(' ').toLowerCase();
+    return hay.indexOf(q) !== -1;
+  });
+}
+function crCompletionText(sub){
+  if(!sub) return '—';
+  const r = sub.result || {};
+  return (r.passed ? 'ಉತ್ತೀರ್ಣ' : 'ಅನುತ್ತೀರ್ಣ') + ' · ' + (r.marks || 0) + '/' + (r.total || 0) +
+         ' (' + (r.pct || 0) + '%)';
+}
+function crRowsHtml(){
+  const rows = crFiltered();
+  if(!rows.length){
+    return '<tr><td colspan="7"><div class="table-empty">' +
+      (CR_STATE.filter === 'pending' ? 'ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿರುವ ಯಾವುದೇ ಕೋರಿಕೆ ಇಲ್ಲ.' : 'ಯಾವುದೇ ಕೋರಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.') +
+      '</div></td></tr>';
+  }
+  return rows.map(function(r){
+    const sub = crSubmission(r);
+    const t = getTraining(r.trainingId);
+    return '<tr>' +
+      '<td data-label="ವಿದ್ಯಾರ್ಥಿ"><span class="td-name">' + esc(r.studentName || '—') + '</span>' +
+        '<div class="small muted">' + esc(r.accountEmail || '') + '</div></td>' +
+      '<td data-label="ತರಬೇತಿ">' + esc(trunc(t ? t.title : (sub ? sub.trainingTitle : r.trainingId), 30)) + '</td>' +
+      '<td data-label="ಸ್ಥಿತಿ">' + esc(crCompletionText(sub)) + '</td>' +
+      '<td data-label="ಕೋರಿಕೆ ದಿನಾಂಕ">' + esc(fmtDateTime(r.requestedAt)) + '</td>' +
+      '<td data-label="ನಿರ್ಧಾರ">' + certReqBadge(r.status) +
+        (r.rejectionReason ? '<div class="small muted">' + esc(trunc(r.rejectionReason, 40)) + '</div>' : '') + '</td>' +
+      '<td data-label=""><button class="btn btn-ghost btn-sm" data-action="certreq-view" data-id="' + esc(r.id) + '">ಪರಿಶೀಲಿಸಿ</button></td>' +
+    '</tr>';
+  }).join('');
+}
+function crPaintRows(){
+  const tb = document.getElementById('crRows');
+  if(tb) tb.innerHTML = crRowsHtml();
+  const n = document.getElementById('crCount');
+  if(n) n.textContent = String(crFiltered().length);
+}
+
+function adminCertApprovals(){
+  if(DB.certRequestsAvailable === false){
+    return '<div class="card"><h2>ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ</h2>' +
+      '<div class="form-msg error show" style="margin-top:12px;">ಅನುಮೋದನೆ ಕೋಷ್ಟಕ ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127150000_certificate_approval.sql ಅನ್ನು ಚಾಲನೆ ಮಾಡಿ, ನಂತರ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.</div>' +
+      '<p class="muted small" style="margin-top:10px;">ಉಳಿದ ಪೋರ್ಟಲ್ (ತರಬೇತಿ, ಫಲಿತಾಂಶ, ನೋಂದಣಿ, ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆ, ಹಿಮ್ಮಾಹಿತಿ) ಯಥಾವತ್ತಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ.</p></div>';
+  }
+  const all = crRows();
+  const n = function(st){ return all.filter(function(r){ return r.status === st; }).length; };
+
+  const cards = '<div class="stat-grid">' +
+    '<div class="stat gold"><div class="st-label">ಅನುಮೋದನೆ ಬಾಕಿ</div><div class="st-value">' + n('pending') + '</div><div class="st-hint">ನಿರ್ಧಾರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿವೆ</div></div>' +
+    '<div class="stat green"><div class="st-label">ಅನುಮೋದಿತ</div><div class="st-value">' + n('approved') + '</div><div class="st-hint">ಪ್ರಮಾಣಪತ್ರ ನೀಡಲಾಗಿದೆ</div></div>' +
+    '<div class="stat"><div class="st-label">ತಿರಸ್ಕೃತ</div><div class="st-value">' + n('rejected') + '</div><div class="st-hint">ಕಾರಣ ಸಹಿತ</div></div>' +
+    '<div class="stat navy"><div class="st-label">ತೋರಿಸುತ್ತಿರುವುದು</div><div class="st-value" id="crCount">' + crFiltered().length + '</div><div class="st-hint">ಫಿಲ್ಟರ್ ಅನ್ವಯ</div></div>' +
+  '</div>';
+
+  const opts = [
+    ['pending', 'ಅನುಮೋದನೆ ಬಾಕಿ (' + n('pending') + ')'],
+    ['approved', 'ಅನುಮೋದಿತ (' + n('approved') + ')'],
+    ['rejected', 'ತಿರಸ್ಕೃತ (' + n('rejected') + ')'],
+    ['all', 'ಎಲ್ಲಾ (' + all.length + ')']
+  ].map(function(o){
+    return '<option value="' + o[0] + '"' + (CR_STATE.filter === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+  }).join('');
+
+  const filters = '<div class="reg-filter">' +
+    '<div class="rf"><label class="rg-label" for="certreqQuery">ಹೆಸರು / ಇ-ಮೇಲ್ / ಕೆ.ಜಿ.ಐ.ಡಿ ಹುಡುಕಿ</label>' +
+      '<input type="text" id="certreqQuery" value="' + esc(CR_STATE.query) + '" placeholder="ಉದಾ: ರಮೇಶ್ ಅಥವಾ 1234567890"></div>' +
+    '<div class="rf"><label class="rg-label" for="certreqFilter">ಸ್ಥಿತಿ</label>' +
+      '<select id="certreqFilter">' + opts + '</select></div>' +
+  '</div>';
+
+  const table = '<div class="table-wrap"><table class="data">' +
+    '<thead><tr><th>ವಿದ್ಯಾರ್ಥಿ</th><th>ತರಬೇತಿ</th><th>ಸ್ಥಿತಿ (ಫಲಿತಾಂಶ)</th><th>ಕೋರಿಕೆ ದಿನಾಂಕ</th><th>ನಿರ್ಧಾರ</th><th></th></tr></thead>' +
+    '<tbody id="crRows">' + crRowsHtml() + '</tbody>' +
+  '</table></div>';
+
+  return cards +
+    '<div class="card">' +
+      '<div class="card-head"><div><h2 style="margin:0;">ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ</h2>' +
+        '<div class="small muted" style="margin-top:4px;">ಉತ್ತೀರ್ಣರಾದ ಶಿಬಿರಾರ್ಥಿ ಸಲ್ಲಿಸಿದ ಕೋರಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಅನುಮೋದಿಸಿ ಅಥವಾ ತಿರಸ್ಕರಿಸಿ. ಅನುಮೋದನೆಯ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ ನೀಡಲಾಗುತ್ತದೆ.</div></div>' +
+      '</div>' +
+      filters + table +
+    '</div>';
+}
+
+function crView(id){
+  CR_STATE.view = id;
+  const r = (DB.certRequests || []).filter(function(x){ return String(x.id) === String(id); })[0];
+  if(!r){ toast('ಕೋರಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); return; }
+  const sub = crSubmission(r);
+  const t = getTraining(r.trainingId);
+
+  const rows = [
+    ['ವಿದ್ಯಾರ್ಥಿ', r.studentName || '—'],
+    ['ಇ-ಮೇಲ್', r.accountEmail || '—'],
+    ['ಕೆ.ಜಿ.ಐ.ಡಿ', (sub && sub.kgid) || '—'],
+    ['ತರಬೇತಿ', (t && t.title) || r.trainingId],
+    ['ಸ್ಥಿತಿ (ಫಲಿತಾಂಶ)', crCompletionText(sub)],
+    ['ಕೋರಿಕೆ ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ', fmtDateTime(r.requestedAt)],
+    ['ಕೋರಿಕೆ ಸಂಖ್ಯೆ', String(r.requestCount || 1)]
+  ];
+  if(r.status !== 'pending'){
+    rows.push(['ನಿರ್ಧಾರ', CERT_REQ_LABEL[r.status] || r.status]);
+    if(r.decidedAt) rows.push(['ನಿರ್ಧಾರದ ದಿನಾಂಕ', fmtDateTime(r.decidedAt)]);
+  }
+  if(r.rejectionReason) rows.push(['ತಿರಸ್ಕಾರದ ಕಾರಣ', r.rejectionReason]);
+
+  const grid = '<div class="rv-grid">' + rows.map(function(kv){
+    return '<div class="rv-row"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1]) + '</span></div>';
+  }).join('') + '</div>';
+
+  let actions = '';
+  if(r.status === 'pending'){
+    if(CR_STATE.reasoning === r.id){
+      actions = '<div class="rv-field" style="margin-top:14px;">' +
+        '<label class="rg-label" for="certreqReason">ತಿರಸ್ಕಾರದ ಕಾರಣ (ಐಚ್ಛಿಕ)</label>' +
+        '<textarea id="certreqReason" rows="3" placeholder="ಉದಾ: ಅಗತ್ಯವಿರುವ ಮಾಹಿತಿ ಅಪೂರ್ಣವಾಗಿದೆ.">' + esc(CR_STATE.reason || '') + '</textarea>' +
+        '</div>' +
+        '<div class="modal-actions">' +
+          '<button class="btn btn-ghost" data-action="certreq-view" data-id="' + esc(r.id) + '">ರದ್ದು</button>' +
+          '<button class="btn btn-danger" data-action="certreq-reject" data-id="' + esc(r.id) + '">ತಿರಸ್ಕರಿಸಿ</button>' +
+        '</div>';
+    } else {
+      actions = '<div class="modal-actions">' +
+        '<button class="btn btn-ghost" data-action="certreq-reason" data-id="' + esc(r.id) + '">ತಿರಸ್ಕರಿಸಿ (ಕಾರಣ ಸಹಿತ)</button>' +
+        '<button class="btn btn-primary" data-action="certreq-approve" data-id="' + esc(r.id) + '">' + ICON.check + '<span>ಅನುಮೋದಿಸಿ</span></button>' +
+      '</div>';
+    }
+  } else if(r.status === 'rejected'){
+    actions = '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" data-action="certreq-resubmit" data-id="' + esc(r.id) + '" data-allow="' + (r.resubmitAllowed ? '0' : '1') + '">' +
+        (r.resubmitAllowed ? 'ಮರು ಕೋರಿಕೆಗೆ ಅನುಮತಿ ರದ್ದುಮಾಡಿ' : 'ಮರು ಕೋರಿಕೆಗೆ ಅನುಮತಿಸಿ') +
+      '</button>' +
+    '</div>';
+  } else if(r.status === 'approved'){
+    actions = '<p class="muted small" style="margin-top:12px;">ಪ್ರಮಾಣಪತ್ರ ನೀಡಲಾಗಿದೆ. ಶಿಬಿರಾರ್ಥಿಗೆ ಡೌನ್‌ಲೋಡ್ ಬಟನ್ ಕಾಣಿಸುತ್ತದೆ.</p>';
+  }
+
+  openModal(
+    '<div class="card-head" style="margin-bottom:12px;">' +
+      '<div><h3 style="margin-bottom:4px;">ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ</h3>' +
+      '<div class="small muted">' + esc(r.studentName || '—') + '</div></div>' +
+      certReqBadge(r.status) +
+    '</div>' +
+    grid + actions +
+    '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+    true
+  );
+}
+
+function crDecide(id, approve, reason){
+  if(CR_STATE.busy) return;
+  CR_STATE.busy = true;
+  toast(approve ? 'ಅನುಮೋದಿಸಲಾಗುತ್ತಿದೆ…' : 'ತಿರಸ್ಕರಿಸಲಾಗುತ್ತಿದೆ…', 'info');
+  sb.rpc('review_certificate_request', { p_request_id: id, p_approve: !!approve, p_reason: reason || '' })
+    .then(function(res){ if(res.error) throw res.error; return res.data; })
+    .then(function(){
+      CR_STATE.busy = false;
+      CR_STATE.reasoning = null;
+      CR_STATE.reason = '';
+      closeModal();
+      toast(approve
+        ? 'ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದಿಸಲಾಗಿದೆ — ಶಿಬಿರಾರ್ಥಿಗೆ ಈಗ ಡೌನ್‌ಲೋಡ್ ಲಭ್ಯ.'
+        : 'ಕೋರಿಕೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ.', approve ? 'success' : 'info');
+      return reloadPortalData();
+    })
+    .catch(function(err){
+      CR_STATE.busy = false;
+      toast(certReqErrorMessage(err), 'error');
+    });
+}
+
+function crSetResubmit(id, allow){
+  if(CR_STATE.busy) return;
+  CR_STATE.busy = true;
+  sb.rpc('admin_set_resubmission', { p_request_id: id, p_allow: !!allow })
+    .then(function(res){ if(res.error) throw res.error; return res.data; })
+    .then(function(){
+      CR_STATE.busy = false;
+      toast(allow ? 'ಮರು ಕೋರಿಕೆಗೆ ಅನುಮತಿ ನೀಡಲಾಗಿದೆ.' : 'ಮರು ಕೋರಿಕೆಗೆ ಅನುಮತಿ ರದ್ದುಮಾಡಲಾಗಿದೆ.', 'success');
+      closeModal();
+      return reloadPortalData();
+    })
+    .catch(function(err){
+      CR_STATE.busy = false;
+      toast(certReqErrorMessage(err), 'error');
+    });
+}
+
+function bindCertApprovalInputs(){
+  const q = document.getElementById('certreqQuery');
+  if(q){
+    q.addEventListener('input', function(){ CR_STATE.query = q.value; crPaintRows(); });
+  }
+  const f = document.getElementById('certreqFilter');
+  if(f){
+    f.addEventListener('change', function(){ CR_STATE.filter = f.value; crPaintRows(); });
+  }
 }
 
 function adminSettings(){
@@ -5823,6 +6248,20 @@ document.addEventListener('click', function(e){
       if(id) openTraining(id);
       break;
     }
+    case 'open-cert-stage': {
+      const sub = (DB.submissions || []).filter(function(x){
+        return String(x.id) === String(el.getAttribute('data-id'));
+      })[0];
+      const u = currentUser();
+      if(!sub || !u){ toast('ಫಲಿತಾಂಶ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); break; }
+      state.trainingId = sub.trainingId;
+      state.route = 'workflow';
+      state.stage = 5;
+      state.draft = newDraft(u);
+      render();
+      window.scrollTo({ top:0, behavior:'smooth' });
+      break;
+    }
     case 'goto-stage': {
       const n = Number(el.getAttribute('data-n'));
       if(!n) break;
@@ -5917,6 +6356,75 @@ document.addEventListener('click', function(e){
       document.body.classList.add('print-mode');
       window.print();
       setTimeout(()=> document.body.classList.remove('print-mode'), 600);
+      break;
+    }
+
+    /* ---------- certificate approval ---------- */
+    case 'cert-request': {
+      const subId = el.getAttribute('data-id');
+      const sub = (DB.submissions || []).filter(function(s){ return String(s.id) === String(subId); })[0];
+      if(!sub){ toast('ಫಲಿತಾಂಶ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); break; }
+      if(CR_STATE.busy) break;
+      CR_STATE.busy = true;
+      el.disabled = true;
+      toast('ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…', 'info');
+      sb.rpc('request_certificate', { p_submission_id: sub.id })
+        .then(function(res){ if(res.error) throw res.error; return res.data; })
+        .then(function(){ return loadCertificateRequestsForRead(); })
+        .then(function(){
+          CR_STATE.busy = false;
+          toast('ನಿಮ್ಮ ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ.', 'success');
+          render();
+        })
+        .catch(function(err){
+          CR_STATE.busy = false;
+          toast(certReqErrorMessage(err), 'error');
+          render();
+        });
+      break;
+    }
+    case 'cert-request-refresh': {
+      toast('ಸ್ಥಿತಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…', 'info');
+      reloadPortalData().then(function(){
+        const u = currentUser();
+        const sub = u ? (DB.submissions || []).filter(function(s){ return s.userId === u.id; }).slice(-1)[0] : null;
+        const st = sub ? studentCertState(sub) : '';
+        toast(st === 'issued' ? 'ಪ್ರಮಾಣಪತ್ರ ಸಿದ್ಧವಾಗಿದೆ.'
+              : (st === 'approved' ? 'ಅನುಮೋದಿಸಲಾಗಿದೆ — ಪ್ರಮಾಣಪತ್ರ ಲೋಡ್ ಆಗುತ್ತಿದೆ.'
+              : (st === 'rejected' ? 'ಕೋರಿಕೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ.' : 'ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ.')),
+              st === 'issued' || st === 'approved' ? 'success' : 'info');
+      });
+      break;
+    }
+    case 'certreq-view': crView(el.getAttribute('data-id')); break;
+    case 'certreq-reason': {
+      CR_STATE.reasoning = el.getAttribute('data-id');
+      CR_STATE.reason = '';
+      crView(CR_STATE.reasoning);
+      const box = document.getElementById('certreqReason');
+      if(box) box.focus();
+      break;
+    }
+    case 'certreq-approve': {
+      const id = el.getAttribute('data-id');
+      confirmDialog('ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ', 'ಈ ಕೋರಿಕೆಯನ್ನು ಅನುಮೋದಿಸಿ ಪ್ರಮಾಣಪತ್ರ ನೀಡಬೇಕೇ?', function(){
+        crDecide(id, true, '');
+      });
+      break;
+    }
+    case 'certreq-reject': {
+      const id = el.getAttribute('data-id');
+      const box = document.getElementById('certreqReason');
+      const reason = box ? String(box.value || '') : '';
+      confirmDialog('ಕೋರಿಕೆ ತಿರಸ್ಕರಿಸಿ', 'ಈ ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆಯನ್ನು ತಿರಸ್ಕರಿಸಬೇಕೇ?', function(){
+        crDecide(id, false, reason);
+      }, true);
+      break;
+    }
+    case 'certreq-resubmit': {
+      const id = el.getAttribute('data-id');
+      const allow = el.getAttribute('data-allow') === '1';
+      crSetResubmit(id, allow);
       break;
     }
 
