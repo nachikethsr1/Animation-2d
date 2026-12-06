@@ -20,7 +20,7 @@ const STUDENT = {
   role: 'student', status: 'approved', created_at: '2026-11-01T00:00:00Z'
 };
 const ADMIN = {
-  id: 'u-adm', email: 'savithakh80@gmail.com', official_name: 'Savita K. H.',
+  id: 'u-adm', email: 'dtiblrurban@gmail.com', official_name: 'Savita K. H.',
   kgid: '999', designation: 'ಉಪ ಪ್ರಾಂಶುಪಾಲರು', department: 'ಡಿ.ಟಿ.ಐ',
   role: 'admin', status: 'approved', created_at: '2026-11-01T00:00:00Z'
 };

@@ -67,23 +67,33 @@ STU2  = '22222222-2222-2222-2222-222222222222'
 FAIL  = '44444444-4444-4444-4444-444444444444'
 BF1   = '55555555-5555-5555-5555-555555555551'
 BF2   = '55555555-5555-5555-5555-555555555552'
+OLDADM = '77777777-7777-7777-7777-777777777777'
 STU3  = '66666666-6666-6666-6666-666666666663'
 STU4  = '66666666-6666-6666-6666-666666666664'
 
 cur.execute("""insert into auth.users (id,email,raw_user_meta_data) values
  (%s,'ravi@example.com','{"name":"ರಮೇಶ್ ಎಂ"}'),
  (%s,'sudha@example.com','{"name":"ಸುಜಾತಾ ಕೆ"}'),
- (%s,'savithakh80@gmail.com','{"name":"ನಿರ್ವಾಹಕ"}'),
+ (%s,'dtiblrurban@gmail.com','{"name":"ನಿರ್ವಾಹಕ"}'),
  (%s,'fail@example.com','{"name":"ಅನುತ್ತೀರ್ಣ"}'),
  (%s,'bf1@example.com','{"name":"ಹಿಂದಿನ ಒಂದು"}'),
- (%s,'bf2@example.com','{"name":"ಹಿಂದಿನ ಎರಡು"}')""", (STU, STU2, ADMIN, FAIL, BF1, BF2))
+ (%s,'bf2@example.com','{"name":"ಹಿಂದಿನ ಎರಡು"}'),
+ (%s,'savithakh80@gmail.com','{"name":"ಹಿಂದಿನ ನಿರ್ವಾಹಕ"}')""",
+  (STU, STU2, ADMIN, FAIL, BF1, BF2, OLDADM))
 cur.execute("select count(*) from public.profiles")
-check(cur.fetchone()[0] == 6, 'sign-up trigger still creates one profile per account')
+check(cur.fetchone()[0] == 7, 'sign-up trigger still creates one profile per account')
+cur.execute("select role from public.profiles where id=%s", (OLDADM,))
+check(cur.fetchone()[0] == 'student', 'the previous administrator address is now an ordinary account')
+cur.execute("select count(*) from public.profiles where role='admin'")
+check(cur.fetchone()[0] == 1, 'exactly one administrator remains')
 cur.execute("update public.profiles set status='approved', official_name='', kgid='' "
             "where id in (%s,%s,%s,%s,%s)", (STU, STU2, FAIL, BF1, BF2))
 cur.execute("update public.profiles set status='approved' where id=%s", (ADMIN,))
-cur.execute("select role,status from public.profiles where id=%s", (ADMIN,))
-check(cur.fetchone() == ('admin', 'approved'), 'the institute admin email still becomes an approved admin')
+cur.execute("select role,status,email from public.profiles where id=%s", (ADMIN,))
+check(cur.fetchone() == ('admin', 'approved', 'dtiblrurban@gmail.com'),
+      'dtiblrurban@gmail.com becomes the approved administrator')
+cur.execute("select email from public.profiles where role='admin'")
+check(cur.fetchone()[0] == 'dtiblrurban@gmail.com', 'no other address is an administrator')
 
 cur.execute("""insert into public.trainings (id,title,date,published,archived) values
  ('t_ksr','ಕ.ನಾ.ಸೇ ನಿ 1957 – ಸೇವಾ ಸೌಲಭ್ಯಗಳು','19-11-2026 – 21-11-2026',true,false),
