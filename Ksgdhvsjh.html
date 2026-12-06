@@ -1356,7 +1356,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-11-29 · certificate approval';
+const APP_BUILD = '2026-12-06 · pre-test state';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -1481,6 +1481,8 @@ function emptyDB(){
     submissions:[],
     registrations:[],
     registrationsAvailable:true,
+    preTests:[],
+    preTestsAvailable:true,
     certificates:[],
     certRequests:[],
     certRequestsAvailable:true,
@@ -1702,7 +1704,10 @@ function dataErrorMessage(err){
     'submission-not-found': 'ಫಲಿತಾಂಶ ಕಂಡುಬಂದಿಲ್ಲ.',
     'request-not-found': 'ಕೋರಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.',
     'request-already-decided': 'ಈ ಕೋರಿಕೆಯ ನಿರ್ಧಾರ ಈಗಾಗಲೇ ಆಗಿದೆ.',
-    'request-not-rejected': 'ತಿರಸ್ಕೃತ ಕೋರಿಕೆಗಳಿಗೆ ಮಾತ್ರ ಇದು ಅನ್ವಯ.'
+    'request-not-rejected': 'ತಿರಸ್ಕೃತ ಕೋರಿಕೆಗಳಿಗೆ ಮಾತ್ರ ಇದು ಅನ್ವಯ.',
+    'pre-test-not-found': 'ಈ ಶಿಬಿರಾರ್ಥಿಯ ಪೂರ್ವ ಪರೀಕ್ಷೆ ಇನ್ನೂ ಪ್ರಾರಂಭವಾಗಿಲ್ಲ.',
+    'draft-invalid': 'ಕರಡು ಸರಿಯಾಗಿಲ್ಲ.',
+    'draft-too-large': 'ಕರಡು ತುಂಬಾ ದೊಡ್ಡದಾಗಿದೆ.'
   };
   if(map[msg]) return map[msg];
   if(code === '23505' || msg.indexOf('duplicate key') > -1){
@@ -2497,6 +2502,7 @@ function reloadPortalData(){
       return Promise.all([
         loadSubmissionsForRead(),
         loadRegistrationsForRead(),
+        loadPreTestsForRead(),
         loadCertificatesForRead(),
         loadCertificateRequestsForRead(),
         loadProfilesForAdmin(),
@@ -4989,6 +4995,10 @@ function adminSettings(){
         ? '<span class="badge red">ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127140000_participant_registration.sql ಚಾಲನೆ ಮಾಡಿ</span>'
         : '<span class="badge green">ಸಿದ್ಧ</span>') + '</div>' +
       '<div><b>ನೋಂದಣಿಗಳು:</b> ' + (DB.registrations || []).length + '</div>' +
+      '<div><b>ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಸ್ಥಿತಿ:</b> ' + (DB.preTestsAvailable === false
+        ? '<span class="badge red">ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127160000_pre_test_state.sql ಚಾಲನೆ ಮಾಡಿ</span>'
+        : '<span class="badge green">ಸಿದ್ಧ</span>') + '</div>' +
+      '<div><b>ಪೂರ್ಣಗೊಂಡ ಪೂರ್ವ ಪರೀಕ್ಷೆಗಳು:</b> ' + (DB.preTests || []).filter(function(a){ return a.status === 'completed'; }).length + '</div>' +
     '</div>' +
   '</div>' +
   '<div class="card" style="margin-bottom:18px;">' +
@@ -6167,31 +6177,81 @@ document.addEventListener('click', function(e){
       startPortal();
       break;
     }
-    case 'sign-out': signOut(); break;
+    case 'sign-out': {
+      /* keep the half-filled paper before the session goes away: logging out
+         during the pre-test must not lose the attempt */
+      if(REG_STATE.loadedKey && !REG_STATE.success) regFlushDraft();
+      signOut();
+      break;
+    }
 
     /* ---------- participant registration ---------- */
     case 'reg-next': {
       const errs = regValidatePage1();
       if(errs.length){ toast(errs[0], 'error'); render(); break; }
       REG_STATE.page = 2;
+      regFlushDraft();
       render();
       window.scrollTo({ top:0 });
       break;
     }
-    case 'reg-back': REG_STATE.page = 1; render(); window.scrollTo({ top:0 }); break;
+    case 'reg-back': REG_STATE.page = 1; regFlushDraft(); render(); window.scrollTo({ top:0 }); break;
     case 'reg-review': {
       const miss = regValidatePage2();
       if(miss.length){ toast(miss[0], 'error'); break; }
       REG_STATE.page = 3;
+      regFlushDraft();
       render();
       window.scrollTo({ top:0 });
       break;
     }
-    case 'reg-edit-1': REG_STATE.page = 1; render(); window.scrollTo({ top:0 }); break;
-    case 'reg-edit-2': REG_STATE.page = 2; render(); window.scrollTo({ top:0 }); break;
+    case 'reg-edit-1': REG_STATE.page = 1; regFlushDraft(); render(); window.scrollTo({ top:0 }); break;
+    case 'reg-edit-2': REG_STATE.page = 2; regFlushDraft(); render(); window.scrollTo({ top:0 }); break;
     case 'reg-submit': regSubmit(); break;
     case 'reg-continue': regFinish(); break;
+    case 'reg-restart': {
+      confirmDialog('ಪೂರ್ವ ಪರೀಕ್ಷೆ ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ',
+        'ಈಗ ಭರ್ತಿ ಮಾಡಿರುವ ಉತ್ತರಗಳನ್ನು ಅಳಿಸಿ ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಬೇಕೇ? ನೀವು ಸಲ್ಲಿಸುವವರೆಗೆ ಪರೀಕ್ಷೆ ಪೂರ್ಣಗೊಳ್ಳುವುದಿಲ್ಲ.',
+        function(){
+          const u = currentUser();
+          const t = getTraining(REG_STATE.trainingId) || regActiveTraining();
+          REG_STATE.answers = {};
+          REG_STATE.page = 2;
+          REG_STATE.resumed = false;
+          REG_STATE.fieldErrors = {};
+          regDropDraft();
+          if(u && t && DB.preTestsAvailable !== false && sb && AUTH.session){
+            sb.rpc('start_pre_test', { p_training_id: t.id, p_restart: true })
+              .then(function(res){ if(res && res.error) throw res.error; return loadPreTestsForRead(); })
+              .then(function(){ render(); })
+              .then(null, function(){ render(); });
+          }else{
+            render();
+          }
+          toast('ಹೊಸ ಪ್ರಯತ್ನ ಸಿದ್ಧವಾಗಿದೆ — ಈಗ ಉತ್ತರಿಸಿ.', 'info');
+          window.scrollTo({ top:0 });
+        });
+      break;
+    }
     case 'reg-view': regAdminView(el.getAttribute('data-id')); break;
+    case 'reg-reset-pretest': {
+      const uid = el.getAttribute('data-user');
+      const tid = el.getAttribute('data-training');
+      confirmDialog('ಪೂರ್ವ ಪರೀಕ್ಷೆ ಮರುಸ್ಥಾಪಿಸಿ',
+        'ಈ ಶಿಬಿರಾರ್ಥಿಗೆ ಪೂರ್ವ ಪರೀಕ್ಷೆಯನ್ನು ಮತ್ತೊಮ್ಮೆ ತೆಗೆದುಕೊಳ್ಳಲು ಅನುಮತಿಸಬೇಕೇ? ಹಳೆಯ ಉತ್ತರಗಳು ದಾಖಲೆಯಲ್ಲಿ ಉಳಿಯುತ್ತವೆ.',
+        function(){
+          sb.rpc('admin_reset_pre_test', { p_user_id: uid, p_training_id: tid })
+            .then(function(res){ if(res && res.error) throw res.error; return loadRegistrationsForRead(); })
+            .then(function(){ return loadPreTestsForRead(); })
+            .then(function(){
+              closeModal();
+              toast('ಪೂರ್ವ ಪರೀಕ್ಷೆ ಮರುಸ್ಥಾಪಿಸಲಾಗಿದೆ — ಶಿಬಿರಾರ್ಥಿ ಮತ್ತೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದು.', 'success');
+              render();
+            })
+            .then(null, function(err){ toast(dataErrorMessage(err), 'error'); });
+        });
+      break;
+    }
     case 'reg-export-xlsx': regExportXlsx(); break;
     case 'retry-profile': {
       if(AUTH.user && sb){
@@ -7328,6 +7388,68 @@ function loadRegistrationsForRead(){
     });
 }
 
+/* ------------------------------------------------------------
+   Pre-test state (public.pre_test_attempts).
+   The database is the only source of truth: 'completed' exists only
+   when submit_participant_registration() stored the paper, and it is
+   read back on every login and every device. A missing row means the
+   participant has never started, which is the same as not completed.
+   ------------------------------------------------------------ */
+function preTestFromRow(row){
+  return {
+    id: row.id,
+    userId: row.user_id,
+    trainingId: row.training_id,
+    status: row.status || 'in_progress',
+    studentName: row.student_name || '',
+    accountEmail: row.account_email || '',
+    startedAt: row.started_at || '',
+    completedAt: row.completed_at || '',
+    attempts: Number(row.attempts) || 1,
+    draft: (row.draft && typeof row.draft === 'object') ? row.draft : {},
+    updatedAt: row.updated_at || ''
+  };
+}
+function loadPreTestsForRead(){
+  if(!sb) return Promise.resolve([]);
+  return sb.from('pre_test_attempts').select('*')
+    .order('updated_at', { ascending:false })
+    .then(unwrap)
+    .then(function(rows){
+      DB.preTests = (rows || []).map(preTestFromRow);
+      DB.preTestsAvailable = true;
+      return DB.preTests;
+    })
+    .catch(function(err){
+      /* the state migration may not be applied yet — the rest of the portal
+         keeps working and the gate falls back to the registration record */
+      DB.preTests = DB.preTests || [];
+      DB.preTestsAvailable = false;
+      console.warn('[pre-test] state unavailable', err && (err.message || err.code));
+      return DB.preTests;
+    });
+}
+function preTestFor(userId, trainingId){
+  return (DB.preTests || []).filter(function(a){
+    return String(a.userId) === String(userId) && String(a.trainingId) === String(trainingId);
+  })[0] || null;
+}
+/* 'not_started' | 'in_progress' | 'completed' — from Supabase only */
+function preTestStateFor(activeUser, trainingId){
+  const row = preTestFor(activeUser && activeUser.id, trainingId);
+  if(!row) return 'not_started';
+  return row.status === 'completed' ? 'completed' : 'in_progress';
+}
+function preTestLabel(status){
+  if(status === 'completed') return 'ಪೂರ್ಣಗೊಂಡಿದೆ';
+  if(status === 'in_progress') return 'ಅಪೂರ್ಣ — ಮುಂದುವರಿಸಬಹುದು';
+  return 'ಪ್ರಾರಂಭಿಸಿಲ್ಲ';
+}
+function preTestBadge(status){
+  const cls = status === 'completed' ? 'green' : (status === 'in_progress' ? 'gold' : 'grey');
+  return '<span class="badge ' + cls + '">' + esc(preTestLabel(status)) + '</span>';
+}
+
 function regActiveTraining(){
   const list = (DB.trainings || []).filter(function(t){
     return t && !t.archived && t.published !== false && t.requireRegistration !== false;
@@ -7353,12 +7475,40 @@ function regGateActive(u){
   if(String(u.status || '') !== 'approved') return false;
   if(REG_STATE.success || REG_STATE.allowPass) return false;
   if(!DataStore.loaded) return false;
-  if(DB.registrationsAvailable === false) return false;
   const t = regActiveTraining();
   if(!t) return false;
-  if(regRecordFor(u.id, t.id)) return false;
+
+  /* Eligibility is the pre-test's own state, never the registration row:
+     a registered participant who never finished the paper still sees the
+     gate, and an interrupted attempt is reopened on the next login. */
+  if(DB.preTestsAvailable === false){
+    /* the state migration is not applied on this project — keep the old rule
+       so a half-deployed project does not trap anybody, and stay out of the
+       way entirely when the registration table is missing too */
+    if(DB.registrationsAvailable === false) return false;
+    if(regRecordFor(u.id, t.id)) return false;
+  } else if(preTestStateFor(u, t.id) === 'completed'){
+    return false;
+  }
   regPrepare(u, t);
+  regEnsureAttemptStarted(t);
   return true;
+}
+/* fire-and-forget: opening the gate records an in-progress attempt (never a
+   completed one) and is idempotent, so a refresh or a second tab is harmless */
+function regEnsureAttemptStarted(t){
+  if(DB.preTestsAvailable === false || !sb || !AUTH.session) return;
+  const u = currentUser();
+  if(!u || !t) return;
+  const key = String(u.id) + '|' + String(t.id);
+  if(REG_STATE.startSent === key) return;
+  REG_STATE.startSent = key;
+  sb.rpc('start_pre_test', { p_training_id: t.id, p_restart: false })
+    .then(function(res){ if(res && res.error) throw res.error; return loadPreTestsForRead(); })
+    .catch(function(err){
+      REG_STATE.startSent = '';
+      console.warn('[pre-test] start failed', err && (err.message || err.code));
+    });
 }
 function regBlankData(u){
   const d = {};
@@ -7375,42 +7525,134 @@ function regBlankData(u){
 function regDraftKey(userId, trainingId){
   return REG_DRAFT_PREFIX + '.' + String(userId) + '.' + String(trainingId);
 }
+const REG_RECORD_KEYS = {
+  participant_name:'participantName', designation:'designation', designation_grade:'designationGrade',
+  qualification:'qualification', gender:'gender', caste_category:'casteCategory', department:'department',
+  mobile:'mobile', personal_email:'personalEmail', attendance_date:'attendanceDate',
+  attendance_time:'attendanceTime', service_join_date:'serviceJoinDate', kgid:'kgid',
+  appointment_type:'appointmentType', office_address:'officeAddress', office_phone:'officePhone',
+  office_email:'officeEmail', previous_training:'previousTraining'
+};
+function regDataFromRecord(reg){
+  const out = {};
+  REG_FIELDS.forEach(function(f){
+    const k = REG_RECORD_KEYS[f.key];
+    out[f.key] = reg && k ? str(reg[k]) : '';
+  });
+  return out;
+}
+/* page 1 is only skipped when the stored values still pass its own rules */
+function regPage1Ready(){
+  return REG_FIELDS.every(function(f){
+    const raw = str(REG_STATE.data[f.key]);
+    const v = raw.trim();
+    if(f.required && !v) return false;
+    if(f.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    if(f.validate === 'mobile' && !REG_MOBILE_RE.test(regMobile(v))) return false;
+    if(f.validate === 'phone' && (regMobile(v).length < 8 || regMobile(v).length > 13)) return false;
+    if(f.validate === 'email' && !REG_EMAIL_RE.test(v)) return false;
+    return true;
+  });
+}
 function regPrepare(u, t){
   const key = String(u.id) + '|' + String(t.id);
   if(REG_STATE.loadedKey === key) return;
   REG_STATE.loadedKey = key;
   REG_STATE.trainingId = t.id;
-  REG_STATE.page = 1;
   REG_STATE.success = false;
   REG_STATE.error = '';
   REG_STATE.submitting = false;
   REG_STATE.fieldErrors = {};
+  REG_STATE.startSent = '';
+
+  const reg = regRecordFor(u.id, t.id);
+  const attempt = preTestFor(u.id, t.id);
+
+  /* the copy stored with the attempt wins over this browser's copy: it is the
+     same draft, and it is the only one that exists on another device */
   let draft = null;
-  try{
-    const raw = window.localStorage.getItem(regDraftKey(u.id, t.id));
-    if(raw) draft = JSON.parse(raw);
-  }catch(e){ draft = null; }
+  if(attempt && attempt.draft && typeof attempt.draft === 'object' &&
+     (attempt.draft.data || attempt.draft.answers)) draft = attempt.draft;
+  if(!draft){
+    try{
+      const raw = window.localStorage.getItem(regDraftKey(u.id, t.id));
+      if(raw) draft = JSON.parse(raw);
+    }catch(e){ draft = null; }
+  }
+
   const base = regBlankData(u);
+  if(reg){
+    const saved = regDataFromRecord(reg);
+    Object.keys(base).forEach(function(k){
+      if(str(saved[k]).trim()) base[k] = saved[k];
+    });
+  }
   if(draft && draft.data && typeof draft.data === 'object'){
     Object.keys(base).forEach(function(k){
-      if(draft.data[k] !== undefined) base[k] = str(draft.data[k]);
+      if(draft.data[k] !== undefined && str(draft.data[k]).trim() !== '') base[k] = str(draft.data[k]);
     });
   }
   REG_STATE.data = base;
   REG_STATE.answers = (draft && draft.answers && typeof draft.answers === 'object') ? draft.answers : {};
+
+  /* where to continue: the page they were on, or the pre-test when the
+     registration is already stored in Supabase */
+  let page = 1;
+  const savedPage = draft && Number(draft.page);
+  if(savedPage === 2) page = 2;
+  else if(!savedPage && reg) page = 2;
+  if(page === 2 && !regPage1Ready()) page = 1;
+  REG_STATE.page = page;
+  REG_STATE.resumed = page === 2 &&
+    (!!reg || Object.keys(REG_STATE.answers).length > 0);
+}
+let regRemoteTimer = null;
+function regDraftBody(){
+  return {
+    page: REG_STATE.page,
+    data: REG_STATE.data,
+    answers: REG_STATE.answers,
+    version: PRE_TEST_VERSION,
+    savedAt: new Date().toISOString()
+  };
+}
+function regSaveDraftLocal(){
+  const u = currentUser();
+  if(!u || !REG_STATE.trainingId) return;
+  try{
+    window.localStorage.setItem(regDraftKey(u.id, REG_STATE.trainingId), JSON.stringify(regDraftBody()));
+  }catch(e){ /* private mode / quota — the page still works, only the draft is lost */ }
+}
+/* the same draft is kept in Supabase, so closing the tab (or switching device)
+   never loses what was already typed */
+function regSaveDraftRemote(){
+  if(DB.preTestsAvailable === false || !sb || !AUTH.session) return;
+  if(!REG_STATE.trainingId || REG_STATE.success || REG_STATE.submitting) return;
+  sb.rpc('save_pre_test_draft', { p_training_id: REG_STATE.trainingId, p_draft: regDraftBody() })
+    .then(null, function(err){
+      console.warn('[pre-test] draft save failed', err && (err.message || err.code));
+    });
+}
+function regQueueRemoteDraft(){
+  if(regRemoteTimer) clearTimeout(regRemoteTimer);
+  regRemoteTimer = setTimeout(function(){
+    regRemoteTimer = null;
+    regSaveDraftRemote();
+  }, 1200);
+}
+function regFlushDraft(){
+  if(regDraftTimer){ clearTimeout(regDraftTimer); regDraftTimer = null; }
+  if(regRemoteTimer){ clearTimeout(regRemoteTimer); regRemoteTimer = null; }
+  regSaveDraftLocal();
+  regSaveDraftRemote();
 }
 function regSaveDraftSoon(){
   if(regDraftTimer) clearTimeout(regDraftTimer);
   regDraftTimer = setTimeout(function(){
     regDraftTimer = null;
-    const u = currentUser();
-    if(!u || !REG_STATE.trainingId) return;
-    try{
-      window.localStorage.setItem(regDraftKey(u.id, REG_STATE.trainingId), JSON.stringify({
-        data: REG_STATE.data, answers: REG_STATE.answers, savedAt: new Date().toISOString()
-      }));
-    }catch(e){ /* private mode / quota — the page still works, only the draft is lost */ }
+    regSaveDraftLocal();
   }, 350);
+  regQueueRemoteDraft();
 }
 function regDropDraft(){
   const u = currentUser();
@@ -7540,10 +7782,14 @@ function regSubmit(){
       DB.registrations = [mapped].concat(others);
       DB.registrationsAvailable = true;
     }
-    return loadRegistrationsForRead().catch(function(){ return null; });
+    return Promise.all([
+      loadRegistrationsForRead().catch(function(){ return null; }),
+      loadPreTestsForRead().catch(function(){ return null; })
+    ]);
   }).then(function(){
     REG_STATE.submitting = false;
     REG_STATE.success = true;
+    REG_STATE.startSent = '';
     REG_STATE.allowPass = true;
     REG_STATE.error = '';
     REG_STATE.page = 1;
@@ -7673,6 +7919,9 @@ function regPageTwo(t){
     '</div>' +
     '<div class="rg-actions">' +
       '<button class="btn btn-ghost" data-action="reg-back">← ಹಿಂದೆ</button>' +
+      (REG_STATE.resumed || Object.keys(REG_STATE.answers).length
+        ? '<button class="btn btn-ghost btn-sm" data-action="reg-restart">↻ ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ</button>'
+        : '') +
       '<button class="btn btn-primary" data-action="reg-review">ಪರಿಶೀಲಿಸಿ →</button>' +
     '</div>';
 }
@@ -7771,7 +8020,7 @@ function regFilteredRows(){
 function regAdminRowsHtml(){
   const rows = regFilteredRows();
   if(!rows.length){
-    return '<tr><td colspan="7"><div class="table-empty">ಇನ್ನೂ ಯಾವುದೇ ನೋಂದಣಿ ದಾಖಲಾಗಿಲ್ಲ.</div></td></tr>';
+    return '<tr><td colspan="8"><div class="table-empty">ಇನ್ನೂ ಯಾವುದೇ ನೋಂದಣಿ ದಾಖಲಾಗಿಲ್ಲ.</div></td></tr>';
   }
   return rows.map(function(r, i){
     return '<tr>' +
@@ -7781,6 +8030,7 @@ function regAdminRowsHtml(){
       '<td>' + esc(r.department || '—') + '</td>' +
       '<td>' + esc(r.trainingTitle || r.trainingId) + '</td>' +
       '<td>' + esc(regDateTimeText(r.submittedAt) || '—') + '</td>' +
+      '<td>' + preTestBadge(preTestStateFor({ id:r.userId }, r.trainingId)) + '</td>' +
       '<td><button class="btn btn-ghost btn-sm" data-action="reg-view" data-id="' + esc(r.id) + '">' + ICON.eye + ' ವೀಕ್ಷಿಸಿ</button></td>' +
     '</tr>';
   }).join('');
@@ -7821,7 +8071,7 @@ function adminRegistrations(){
   '</div>';
 
   const table = '<div class="table-wrap"><table class="data">' +
-    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇಲಾಖೆ</th><th>ತರಬೇತಿ</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th></th></tr></thead>' +
+    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇಲಾಖೆ</th><th>ತರಬೇತಿ</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th>ಪೂರ್ವ ಪರೀಕ್ಷೆ</th><th></th></tr></thead>' +
     '<tbody id="regAdminRows">' + regAdminRowsHtml() + '</tbody>' +
   '</table></div>';
 
@@ -7837,7 +8087,44 @@ function adminRegistrations(){
       '<div class="card-head"><div><h2 style="margin:0;">ನೋಂದಣಿ ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ</h2>' +
         '<div class="small muted" style="margin-top:4px;">ಪ್ರತಿ ಶಿಕ್ಷಣಾರ್ಥಿಯೂ ಒಮ್ಮೆ ಮಾತ್ರ ನೋಂದಣಿ ಮಾಡುತ್ತಾರೆ; ಮರುಬಾರಿ ಸಲ್ಲಿಸಿದರೆ ಇದೇ ದಾಖಲೆ ನವೀಕರಣಗೊಳ್ಳುತ್ತದೆ.</div></div>' +
       '</div>' +
-      filters + table + perTraining +
+      filters + table + perTraining + pendingPreTestsCard() +
+    '</div>';
+}
+/* what the Vice Principal needs to know about the pre-test itself, plus the
+   one action that reopens a paper (a retake of a finished one, or a stuck
+   attempt): the answers stay in the registration record */
+/* attempts that were opened and never submitted — the office can see who still
+   has to finish the paper */
+function pendingPreTestsCard(){
+  if(DB.preTestsAvailable === false){
+    return '<div class="card card-soft" style="margin-top:16px;">' +
+      '<div class="small muted">ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಸ್ಥಿತಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127160000_pre_test_state.sql ಅನ್ನು ಚಾಲನೆ ಮಾಡಿ.</div></div>';
+  }
+  const open = (DB.preTests || []).filter(function(a){ return a.status === 'in_progress'; });
+  if(!open.length) return '';
+  return '<div class="card card-soft" style="margin-top:16px;">' +
+    '<div class="small muted" style="margin-bottom:8px;">ಆರಂಭಿಸಿ ಪೂರ್ಣಗೊಳಿಸದ ಪೂರ್ವ ಪರೀಕ್ಷೆಗಳು (' + open.length + ')</div>' +
+    open.slice(0, 15).map(function(a){
+      const t = getTraining(a.trainingId);
+      return '<div class="del-row"><span class="del-txt">' +
+        esc(a.studentName || a.accountEmail || '—') + ' · ' + esc(t ? t.title : a.trainingId) +
+        '</span><span class="badge gold">' + esc(regDateTimeText(a.updatedAt) || '—') + '</span></div>';
+    }).join('') + '</div>';
+}
+function pretestAdminBlock(r){
+  const state = preTestStateFor({ id:r.userId }, r.trainingId);
+  const attempt = preTestFor(r.userId, r.trainingId);
+  const when = attempt
+    ? (state === 'completed'
+        ? 'ಪೂರ್ಣಗೊಂಡಿದೆ: ' + (regDateTimeText(attempt.completedAt) || '—')
+        : 'ಪ್ರಾರಂಭಿಸಿದೆ: ' + (regDateTimeText(attempt.startedAt) || '—') + ' · ಪ್ರಯತ್ನ: ' + (attempt.attempts || 1))
+    : 'ಇನ್ನೂ ಪ್ರಾರಂಭಿಸಿಲ್ಲ';
+  return '<div class="card-soft" style="margin-top:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;">' +
+      '<div style="flex:1;min-width:200px;">' +
+        '<div class="small muted">ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಸ್ಥಿತಿ</div>' +
+        '<div style="margin-top:4px;">' + preTestBadge(state) + ' <span class="small muted">' + esc(when) + '</span></div>' +
+      '</div>' +
+      '<button class="btn btn-ghost btn-sm" data-action="reg-reset-pretest" data-user="' + esc(r.userId) + '" data-training="' + esc(r.trainingId) + '">↻ ಪೂರ್ವ ಪರೀಕ್ಷೆ ಮರುಸ್ಥಾಪಿಸಿ</button>' +
     '</div>';
 }
 function regAdminView(id){
@@ -7871,6 +8158,7 @@ function regAdminView(id){
     '</div>' +
     '<h4 style="color:var(--navy);margin:6px 0 4px;">ನೋಂದಣಿ ಮಾಹಿತಿ</h4>' +
     '<div class="rv-grid">' + rows + '</div>' +
+    pretestAdminBlock(r) +
     '<h4 style="color:var(--navy);margin:16px 0 4px;">ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ — ಉತ್ತರಗಳು</h4>' +
     '<div class="card-soft" style="font-size:13.5px;line-height:1.9;">' + answers + '</div>' +
     '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',

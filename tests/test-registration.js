@@ -240,7 +240,8 @@ function answerAll(t){
 
   const missingTable = dataFor();
   delete missingTable.participant_registrations;
-  t = await boot(missingTable, { uid: STUDENT.id, email: STUDENT.email, failTables: ['participant_registrations'] });
+  t = await boot(missingTable, { uid: STUDENT.id, email: STUDENT.email,
+    failTables: ['participant_registrations', 'pre_test_attempts'] });
   await t.waitFor(() => t.$('.app-shell') || t.$('.login') || t.$('.reg-page'));
   ok(!t.$('.reg-page'), 'a missing table never traps the participant');
   ok(!!t.$('.app-shell'), 'portal still boots when the migration is not applied');

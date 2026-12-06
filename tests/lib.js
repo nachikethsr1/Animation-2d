@@ -135,6 +135,30 @@ function makeFake(db, opts){
               pre_test_version: p.pre_test_version
             });
             if(existing) Object.assign(existing, row); else list.push(row);
+
+            /* private.mark_pre_test_completed(): the RPC (and only the RPC)
+               moves the attempt to completed */
+            const pts = tables.pre_test_attempts || (tables.pre_test_attempts = []);
+            const pt = pts.filter(function(x){
+              return x.user_id === opts.uid && x.training_id === args.p_training_id;
+            })[0];
+            if(pt){
+              Object.assign(pt, {
+                status: 'completed', completed_at: stamp, draft: {},
+                student_name: p.participant_name || pt.student_name,
+                account_email: opts.email || pt.account_email,
+                updated_at: stamp
+              });
+            }else{
+              pts.push({
+                id: 'pt-' + (pts.length + 1), user_id: opts.uid,
+                training_id: args.p_training_id, status: 'completed',
+                student_name: p.participant_name || '', account_email: opts.email || '',
+                started_at: stamp, completed_at: stamp, attempts: 1, draft: {},
+                created_at: stamp, updated_at: stamp
+              });
+            }
+
             return new Promise(function(res){
               setTimeout(function(){ res({ data: row, error: null }); }, 40);
             });
@@ -222,6 +246,72 @@ function makeFake(db, opts){
             if(req.status !== 'rejected') return rpcError('request-not-rejected', '55000');
             req.resubmit_allowed = !!args.p_allow;
             return { data: req, error: null };
+          }
+
+          /* ------------------------------------------------ pre-test state */
+          if(name === 'start_pre_test'){
+            const list = tables.pre_test_attempts || (tables.pre_test_attempts = []);
+            const t = (tables.trainings || []).filter(function(x){ return x.id === args.p_training_id; })[0];
+            if(!t) return rpcError('training-not-found', 'P0002');
+            if(!t.published || t.archived) return rpcError('training-not-open', '42501');
+            const prof = (tables.profiles || []).filter(function(p){ return p.id === opts.uid; })[0] || {};
+            const row = list.filter(function(r){
+              return r.user_id === opts.uid && r.training_id === args.p_training_id;
+            })[0];
+            if(row){
+              if(row.status === 'completed') return { data: row, error: null };
+              if(args.p_restart){
+                Object.assign(row, {
+                  status: 'in_progress', started_at: now(), completed_at: null,
+                  draft: {}, attempts: (row.attempts || 1) + 1, updated_at: now()
+                });
+              }
+              return { data: row, error: null };
+            }
+            const made = {
+              id: 'pt-' + (list.length + 1), user_id: opts.uid,
+              training_id: args.p_training_id, status: 'in_progress',
+              student_name: prof.official_name || '', account_email: prof.email || '',
+              started_at: now(), completed_at: null, attempts: 1, draft: {},
+              created_at: now(), updated_at: now()
+            };
+            list.push(made);
+            return { data: made, error: null };
+          }
+          if(name === 'save_pre_test_draft'){
+            const list = tables.pre_test_attempts || (tables.pre_test_attempts = []);
+            const body = args.p_draft || {};
+            if(JSON.stringify(body).length > 32768) return rpcError('draft-too-large', '22023');
+            let row = list.filter(function(r){
+              return r.user_id === opts.uid && r.training_id === args.p_training_id;
+            })[0];
+            if(!row){
+              row = {
+                id: 'pt-' + (list.length + 1), user_id: opts.uid,
+                training_id: args.p_training_id, status: 'in_progress',
+                student_name: '', account_email: '', started_at: now(),
+                completed_at: null, attempts: 1, draft: body,
+                created_at: now(), updated_at: now()
+              };
+              list.push(row);
+              return { data: { saved: true, status: 'in_progress' }, error: null };
+            }
+            if(row.status === 'completed') return { data: { saved: false, status: 'completed' }, error: null };
+            row.draft = body;
+            row.updated_at = now();
+            return { data: { saved: true, status: row.status }, error: null };
+          }
+          if(name === 'admin_reset_pre_test'){
+            if(!isAdmin()) return rpcError('not-admin', '42501');
+            const row = (tables.pre_test_attempts || []).filter(function(r){
+              return r.user_id === args.p_user_id && r.training_id === args.p_training_id;
+            })[0];
+            if(!row) return rpcError('pre-test-not-found', 'P0002');
+            Object.assign(row, {
+              status: 'in_progress', started_at: now(), completed_at: null,
+              draft: {}, attempts: (row.attempts || 1) + 1, updated_at: now()
+            });
+            return { data: row, error: null };
           }
 
           return rpcError('unknown-rpc:' + name);

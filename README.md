@@ -31,6 +31,7 @@ private file storage.
 | `certificates` | issued certificate register (`serial` = `DTI-BNG-YYYY-NNNN`); a row is written only by an approval, never by the marking RPC |
 | `certificate_requests` | one row per submission: `pending` / `approved` / `rejected`, the decision, the reason and the "may ask again" switch |
 | `participant_registrations` | one row per participant **per training**: the 18 registration fields plus the ten pre-training answers (`pre_assessment` jsonb) |
+| `pre_test_attempts` | the pre-test **state** per participant per training (`not_started` = no row, `in_progress`, `completed`), the half-filled form as `draft`, the completion time and the attempt counter. Written only by the RPCs below |
 | `portal_settings`, `certificate_design` | single-row settings and the certificate template |
 
 Answer keys live in `private.training_answer_keys`. That schema is not reachable
@@ -58,7 +59,20 @@ from the browser: only the `security definer` RPCs read it.
   from the payload), the training is re-checked, the name/KGID/answers are
   re-validated server side, and the row is upserted through
   `unique (user_id, training_id)` — a double click therefore cannot create a
-  second record.
+  second record. **This is also the only path that can complete the pre-test**:
+  an `after insert or update of pre_assessment` trigger marks the attempt
+  `completed`, and that trigger is `security invoker`, so it does nothing when a
+  browser writes the table directly.
+* `start_pre_test(p_training_id, p_restart boolean default false)` — opens an
+  attempt, or returns the existing one. It never reopens a `completed` paper
+  (an admin reset is needed for that); `p_restart = true` clears the draft and
+  counts a new attempt, for “ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ”.
+* `save_pre_test_draft(p_training_id, p_draft jsonb)` — stores the half-filled
+  form (page, the 18 fields, the answers typed so far; object, ≤ 32 KB). It
+  ignores a late draft for a paper that is already `completed`.
+* `admin_reset_pre_test(p_user_id, p_training_id)` — admin only: sets one
+  participant's paper back to `in_progress` and counts a retake. The stored
+  registration and its answers are never deleted.
 
 ### Storage
 
@@ -348,15 +362,38 @@ switchable per training in the training editor under “ನೋಂದಣಿ ಮ�
 On success the participant sees the welcome screen (inline SVG rangoli, CSS
 petals, `prefers-reduced-motion` respected) and then `ಮುಂದುವರಿಯಿರಿ` opens the
 portal. The record is keyed by **training id**, so the same person registering
-for a later training gets a second row instead of overwriting the first, and a
-completed participant is never asked again. A half-filled form is kept in
-`localStorage` under `dti.reg.draft.v1.<user>.<training>` so a reload or a
-back-navigation keeps the typing; that draft is deleted as soon as the row is
-saved.
+for a later training gets a second row instead of overwriting the first.
 
-If the migration below has not been applied, `participant_registrations` cannot
-be read: the gate then stays **off** and the portal behaves exactly as before
-(the admin section shows the reason) — nobody is locked out by a missing table.
+### What the gate actually asks the database
+
+Being registered is not the same as having written the pre-test. On every login
+the app reads `pre_test_attempts` for the account and the training; the gate
+opens unless that row says `completed`:
+
+| state | how it is reached | what the participant sees |
+| --- | --- | --- |
+| `not_started` (no row) | never opened the page | page 1 (or page 2 if a registration row already exists, so the 18 fields are reused instead of retyped) |
+| `in_progress` | opened the page, did not submit — tab closed, refresh, lost connection, signed out, another device | the page they left, with the saved fields and answers filled in, plus `ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ` |
+| `completed` | `submit_participant_registration()` succeeded | the portal, never the pre-test again |
+
+Opening the page, pressing start and answering questions write `in_progress`
+(and nothing more). Only the successful submission moves the row to
+`completed`, and only the database can do that — `pre_test_attempts` has one
+`select` policy, no write grant for `authenticated`, and no update policy at all,
+so a student cannot set their own status.
+
+The half-filled form is mirrored to Supabase (`draft`, debounced 1.2 s and
+flushed on every page change, on `ಸಲ್ಲಿಸಿ` and on sign-out) and cached in
+`localStorage` under `dti.reg.draft.v1.<user>.<training>`. The server copy is
+what makes an interrupted attempt survive a cleared browser, a different
+browser or another device; the local copy only makes typing feel instant. The
+local copy is deleted as soon as the paper is submitted.
+
+If `20261127160000_pre_test_state.sql` has not been applied, the old rule is
+used (a stored registration row means “done”) so a half-deployed project still
+works; if `participant_registrations` cannot be read either, the gate stays
+**off** and the portal behaves exactly as before (both admin sections show the
+reason) — nobody is locked out by a missing table.
 
 ### Admin: ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ
 
@@ -370,8 +407,18 @@ submitted timestamp, the ten answers). Nothing is uploaded and there is no
 download URL: the database stays the only source of truth and the file is built
 on demand.
 
+The section also carries a `ಪೂರ್ವ ಪರೀಕ್ಷೆ` column (ನೀಡಿಲ್ಲ / ಆರಂಭಿಸಲಾಗಿದೆ /
+ಪೂರ್ಣಗೊಂಡಿದೆ), a list of the papers that were opened and never submitted, and —
+inside a registration — the pre-test state with **ಪೂರ್ವ ಪರೀಕ್ಷೆ ಮರುಸ್ಥಾಪಿಸಿ**:
+that admin action puts one paper back to `in_progress` (for a retake, or for a
+participant who got stuck), and the stored registration and answers are kept.
+
 `supabase/migrations/20261127140000_participant_registration.sql` adds the flag,
-the table, its RLS policies and the RPC. **Run it before uploading this file**:
+the table, its RLS policies and the RPC, and
+`20261127160000_pre_test_state.sql` adds `pre_test_attempts`, its trigger and the
+three state RPCs (it backfills existing registrations: a complete paper becomes
+`completed` with its original submission time, an incomplete one stays
+`in_progress`). **Run both before uploading this file**:
 without the migration a training save drops the new column automatically (the
 write retries without it), but the registration pages stay dormant.
 
