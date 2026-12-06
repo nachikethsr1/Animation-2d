@@ -38,7 +38,7 @@
 --
 --   * public.start_pre_test() / save_pre_test_draft() — the participant's two
 --     write paths (open or resume an attempt, keep a draft).
---   * public.admin_reset_pre_test() — the Vice Principal can reopen one
+--   * public.admin_reset_pre_test() — the Principal can reopen one
 --     participant's paper (re-test an account, or invite a retake). Existing
 --     answers in participant_registrations are never deleted.
 --

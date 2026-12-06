@@ -436,11 +436,11 @@ A passing participant no longer receives a certificate. They receive a *request*
 1. **Participant.** Stage 5 (and the dashboard card) offers
    `ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ`. After the click the screen shows
    `ಅನುಮೋದನೆ ಬಾಕಿ`, the submission time and the sentence *“Your certificate
-   request has been submitted and is waiting for Vice Principal approval.”*
+   request has been submitted and is waiting for Principal approval.”*
    Nothing can be viewed, printed or downloaded while the request is pending.
    A rejection shows the reason verbatim; if the office has allowed it, the
    participant may ask again (the same row is reopened, `request_count` + 1).
-2. **Vice Principal.** Admin → `ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ` lists the requests
+2. **Principal.** Admin → `ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ` lists the requests
    (counts for pending / approved / rejected, search by name, e-mail or KGID,
    status filter). `ಪರಿಶೀಲಿಸಿ` opens the review panel with the participant, the
    training, the marks and the request date; the decision is
@@ -487,4 +487,5 @@ supabase link --project-ref <project-ref>
 supabase db push
 ```
 
-They are byte-identical to the migrations applied to the live project.
+They match the migrations applied to the live project — the only later
+edits are comments (the principal's title), never SQL.

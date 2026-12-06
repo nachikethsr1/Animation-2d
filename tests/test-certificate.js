@@ -1,4 +1,4 @@
-/* Certificate approval workflow: participant request -> Vice Principal
+/* Certificate approval workflow: participant request -> Principal
    approval/rejection -> certificate available only after approval. */
 const fs = require('fs');
 const path = require('path');
@@ -21,7 +21,7 @@ const STUDENT = {
 };
 const ADMIN = {
   id: 'u-adm', email: 'dtiblrurban@gmail.com', official_name: 'Savita K. H.',
-  kgid: '999', designation: 'ಉಪ ಪ್ರಾಂಶುಪಾಲರು', department: 'ಡಿ.ಟಿ.ಐ',
+  kgid: '999', designation: 'ಪ್ರಾಂಶುಪಾಲರು', department: 'ಡಿ.ಟಿ.ಐ',
   role: 'admin', status: 'approved', created_at: '2026-11-01T00:00:00Z'
 };
 const SUB = {
@@ -84,7 +84,7 @@ async function openCertStage(t){
   ok(!t.$('[data-action="print-cert"]'), 'no download / print button before approval');
   ok(!!t.$('[data-action="cert-request"]'), 'the request button is offered');
   ok(t.$('[data-action="cert-request"]').getAttribute('data-id') === SUB.id, 'the button points at this submission');
-  ok(t.$('.cert-gate').textContent.indexOf('ಉಪ ಪ್ರಾಂಶುಪಾಲರು') > -1, 'the screen says who approves it');
+  ok(t.$('.cert-gate').textContent.indexOf('ಪ್ರಾಂಶುಪಾಲರು') > -1, 'the screen says who approves it');
 
   console.log('\nB. Requesting the certificate');
   const reqBtn = t.$('[data-action="cert-request"]');
@@ -96,7 +96,7 @@ async function openCertStage(t){
   eq(call.args.p_submission_id, SUB.id, 'the request is tied to the submission');
   const sent = t.$('.cert-gate').textContent;
   ok(sent.indexOf('ಅನುಮೋದನೆ ಬಾಕಿ') > -1, 'status is shown as ಅನುಮೋದನೆ ಬಾಕಿ');
-  ok(sent.indexOf('Your certificate request has been submitted and is waiting for Vice Principal approval.') > -1,
+  ok(sent.indexOf('Your certificate request has been submitted and is waiting for Principal approval.') > -1,
      'the exact confirmation sentence is shown');
   ok(sent.indexOf('ನಿಮ್ಮ ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ') > -1, 'the Kannada confirmation is shown');
   ok(!t.$('.cert-wrap') && !t.$('[data-action="print-cert"]'), 'still nothing to download while pending');
@@ -193,7 +193,7 @@ async function openCertStage(t){
   ok(t.$('.app-shell').textContent.indexOf('ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ') === -1, 'no request screen is invented');
   t.dom.window.close();
 
-  console.log('\nG. The Vice Principal dashboard');
+  console.log('\nG. The Principal dashboard');
   const adminData = dataFor({
     profiles: [clone(ADMIN), clone(STUDENT)],
     submissions: [clone(SUB), Object.assign(clone(SUB), { id: 'sub-2', student_id: 'u-stu2', official_name: 'ಸುಜಾತಾ ಕೆ', kgid: '0007778888', email: 'sudha@example.com' })],

@@ -25,7 +25,7 @@ const OTHER = {
 };
 const ADMIN = {
   id: 'u-adm', email: 'dtiblrurban@gmail.com', official_name: 'Savita K. H.',
-  kgid: '999', designation: 'ಉಪ ಪ್ರಾಂಶುಪಾಲರು', department: 'ಡಿ.ಟಿ.ಐ',
+  kgid: '999', designation: 'ಪ್ರಾಂಶುಪಾಲರು', department: 'ಡಿ.ಟಿ.ಐ',
   role: 'admin', status: 'approved', created_at: '2026-11-01T00:00:00Z'
 };
 const REG_ROW = {
@@ -233,7 +233,7 @@ async function bootStudent(data, opts){
   ok(!!t.$('.q-block') && !t.$('[data-preq="pq1"]').checked, 'the answers are cleared');
   t.dom.window.close();
 
-  console.log('\nJ. The Vice Principal');
+  console.log('\nJ. The Principal');
   const adminData = dataFor({
     profiles: [clone(ADMIN), clone(STUDENT), clone(OTHER)],
     participant_registrations: [clone(REG_ROW)],
@@ -264,7 +264,7 @@ async function bootStudent(data, opts){
   ok(!!modal, 'the registration detail opens');
   ok(modal.textContent.indexOf('ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಸ್ಥಿತಿ') > -1, 'the modal shows the pre-test state');
   const resetBtn = t.$('[data-action="reg-reset-pretest"]');
-  ok(!!resetBtn, 'the Vice Principal can reopen the paper');
+  ok(!!resetBtn, 'the Principal can reopen the paper');
   t.click(resetBtn);
   await t.settle(40);
   t.click(t.$('[data-action="confirm-yes"]'));

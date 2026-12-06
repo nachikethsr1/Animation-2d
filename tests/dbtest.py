@@ -389,7 +389,7 @@ check(row[0] == 'in_progress' and row[1] is None,
 as_role(ADMIN)
 cur.execute("select public.admin_reset_pre_test(%s,'t_ksr')", (STU3,))
 row = cur.fetchone()[0]
-check(row['status'] == 'in_progress' and row['completed_at'] is None, 'the Vice Principal can reopen a completed paper')
+check(row['status'] == 'in_progress' and row['completed_at'] is None, 'the Principal can reopen a completed paper')
 check(row['attempts'] == 2, 'the retake is counted', row['attempts'])
 cur.execute("select count(*) from public.participant_registrations where user_id=%s", (STU3,))
 check(cur.fetchone()[0] == 1, 'the registration and its answers are kept after a reset')

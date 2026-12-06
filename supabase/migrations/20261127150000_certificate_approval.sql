@@ -1,6 +1,6 @@
 -- ============================================================================
 -- certificate_approval
---   A training certificate is issued only after the Vice Principal approves
+--   A training certificate is issued only after the Principal approves
 --   the participant's request.
 --
 --   What changes, and why:
@@ -153,7 +153,7 @@ begin
   ) returning id into v_submission;
 
   /* The certificate is NOT minted here any more. A passing participant now
-     requests it from the result screen and the Vice Principal approves or
+     requests it from the result screen and the Principal approves or
      rejects that request; only public.review_certificate_request() writes
      into public.certificates. v_serial therefore stays null. */
 

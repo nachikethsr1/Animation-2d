@@ -1356,7 +1356,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-06 · pre-test state · admin dtiblrurban@gmail.com';
+const APP_BUILD = '2026-12-06 · pre-test state · admin dtiblrurban@gmail.com · principal';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -1637,6 +1637,15 @@ function authIsAdmin(){
 }
 function authIsApproved(){
   return !!(AUTH.profile && AUTH.profile.status === 'approved');
+}
+/* the principal signs the certificate and is named in the settings page; the
+   name comes from the administrator's own profile, so changing the account
+   never leaves a stale name behind */
+const PRINCIPAL_FALLBACK_NAME = 'Siddaraju B';
+function principalName(){
+  const p = AUTH.profile;
+  if(p && p.role === 'admin' && str(p.official_name).trim()) return str(p.official_name).trim();
+  return PRINCIPAL_FALLBACK_NAME;
 }
 
 /* ---- profiles row -> the user shape the views already use ---- */
@@ -2931,7 +2940,7 @@ function sidebarBrand(){
 function sidebarUserCard(u){
   const initial = (u.name || '?').trim().charAt(0).toUpperCase();
   const role = u.role === 'admin'
-    ? (u.designation || 'ಉಪ ಪ್ರ ಪ್ರಾಂಶುಪಾಲರು')
+    ? (u.designation || 'ಪ್ರಾಂಶುಪಾಲರು')
     : 'ಶಿಬಿರಾರ್ಥಿ (Student)';
   return '<div class="sb-user">' +
       '<div class="su-name">' + esc(u.name) + '</div>' +
@@ -2954,7 +2963,7 @@ function topbar(title, sub, u){
         '<div class="avatar' + (isAdmin ? ' admin' : '') + '">' + esc(initial) + '</div>' +
         '<div>' +
           '<div class="uc-name">' + esc(u.name) + '</div>' +
-          '<div class="uc-role">' + esc(isAdmin ? 'ಉಪ ಪ್ರಾಂಶುಪಾಲರು' : 'ಶಿಬಿರಾರ್ಥಿ') + '</div>' +
+          '<div class="uc-role">' + esc(isAdmin ? 'ಪ್ರಾಂಶುಪಾಲರು' : 'ಶಿಬಿರಾರ್ಥಿ') + '</div>' +
         '</div>' +
       '</div>' +
     '</header>';
@@ -3451,13 +3460,13 @@ function stageResult(t, sub){
 }
 
 /* ---------- STAGE 5 : CERTIFICATE -----------------------------------
-   A participant who passes owns a request, not a certificate. The Vice
+   A participant who passes owns a request, not a certificate. The
    Principal approves or rejects that request; the serial is minted by
    public.review_certificate_request() inside the approval transaction, so
    before that decision there is no certificate to show, print or download.
    ------------------------------------------------------------------- */
 const CERT_REQ_LABEL = { pending:'ಅನುಮೋದನೆ ಬಾಕಿ', approved:'ಅನುಮೋದಿಸಲಾಗಿದೆ', rejected:'ತಿರಸ್ಕರಿಸಲಾಗಿದೆ' };
-const CERT_REQ_SENT_EN = 'Your certificate request has been submitted and is waiting for Vice Principal approval.';
+const CERT_REQ_SENT_EN = 'Your certificate request has been submitted and is waiting for Principal approval.';
 
 function certReqBadge(status){
   const cls = status === 'approved' ? 'green' : (status === 'rejected' ? 'red' : 'gold');
@@ -3547,8 +3556,8 @@ function stageCertificate(t, sub){
     return '<div class="card cert-gate">' +
       '<div class="cg-icon">' + ICON.cert + '</div>' +
       '<h2>ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ</h2>' +
-      '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ನೀವು ಈ ತರಬೇತಿಯ ಮೌಲ್ಯಮಾಪನದಲ್ಲಿ ಉತ್ತೀರ್ಣರಾಗಿದ್ದೀರಿ. ಪ್ರಮಾಣಪತ್ರ ಪಡೆಯಲು ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ — ಉಪ ಪ್ರಾಂಶುಪಾಲರು ಅನುಮೋದಿಸಿದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ಲಭ್ಯವಾಗುತ್ತದೆ.</p>' +
-      '<p class="cert-en">The request is reviewed by the Vice Principal before the certificate is issued.</p>' +
+      '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ನೀವು ಈ ತರಬೇತಿಯ ಮೌಲ್ಯಮಾಪನದಲ್ಲಿ ಉತ್ತೀರ್ಣರಾಗಿದ್ದೀರಿ. ಪ್ರಮಾಣಪತ್ರ ಪಡೆಯಲು ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ — ಪ್ರಾಂಶುಪಾಲರು ಅನುಮೋದಿಸಿದ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ಲಭ್ಯವಾಗುತ್ತದೆ.</p>' +
+      '<p class="cert-en">The request is reviewed by the Principal before the certificate is issued.</p>' +
       '<div class="cert-actions">' +
         '<button class="btn btn-primary" data-action="cert-request" data-id="' + esc(sub.id) + '">' + ICON.cert + '<span>ಪ್ರಮಾಣಪತ್ರಕ್ಕೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಿ</span></button>' +
       '</div>' +
@@ -3562,7 +3571,7 @@ function stageCertificate(t, sub){
       '<h2>ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ</h2>' +
       '<div class="req-status">' + certReqBadge('pending') +
         '<span class="small muted">ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ: ' + esc(fmtDateTime(req.requestedAt)) + '</span></div>' +
-      '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ನಿಮ್ಮ ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ ಮತ್ತು ಉಪ ಪ್ರಾಂಶುಪಾಲರ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ.</p>' +
+      '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ನಿಮ್ಮ ಪ್ರಮಾಣಪತ್ರ ಕೋರಿಕೆ ಸಲ್ಲಿಸಲಾಗಿದೆ ಮತ್ತು ಪ್ರಾಂಶುಪಾಲರ ಅನುಮೋದನೆಗಾಗಿ ಕಾಯುತ್ತಿದೆ.</p>' +
       '<p class="cert-en">' + esc(CERT_REQ_SENT_EN) + '</p>' +
       '<div class="cert-actions">' + refresh + '</div>' +
       back +
@@ -3578,7 +3587,7 @@ function stageCertificate(t, sub){
         '<span class="small muted">' + esc(fmtDateTime(req.decidedAt || req.requestedAt)) + '</span></div>' +
       (why
         ? '<div class="cert-reason"><div class="form-msg error show" style="text-align:left;">ಕಾರಣ: ' + esc(why) + '</div></div>'
-        : '<p class="muted small">ಉಪ ಪ್ರಾಂಶುಪಾಲರು ಕಾರಣ ನೀಡಿಲ್ಲ. ಹೆಚ್ಚಿನ ಮಾಹಿತಿಗಾಗಿ ಸಂಸ್ಥೆಯ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.</p>') +
+        : '<p class="muted small">ಪ್ರಾಂಶುಪಾಲರು ಕಾರಣ ನೀಡಿಲ್ಲ. ಹೆಚ್ಚಿನ ಮಾಹಿತಿಗಾಗಿ ಸಂಸ್ಥೆಯ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.</p>') +
       (req.resubmitAllowed
         ? '<p class="muted" style="max-width:62ch;margin:12px auto 0;">ಸರಿಪಡಿಸಿದ ನಂತರ ಮತ್ತೊಮ್ಮೆ ಕೋರಿಕೆ ಸಲ್ಲಿಸಬಹುದು.</p>' +
           '<div class="cert-actions">' +
@@ -3596,7 +3605,7 @@ function stageCertificate(t, sub){
     '<div class="cg-icon">' + ICON.cert + '</div>' +
     '<h2>ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದಿಸಲಾಗಿದೆ</h2>' +
     '<div class="req-status">' + certReqBadge('approved') + '</div>' +
-    '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ಉಪ ಪ್ರಾಂಶುಪಾಲರು ಕೋರಿಕೆಯನ್ನು ಅನುಮೋದಿಸಿದ್ದಾರೆ. ಪ್ರಮಾಣಪತ್ರ ಸಿದ್ಧವಾಗಿದೆ — ಸ್ಥಿತಿ ನೋಡಿ ಬಟನ್ ಒತ್ತಿ.</p>' +
+    '<p class="muted" style="max-width:62ch;margin:0 auto 6px;">ಪ್ರಾಂಶುಪಾಲರು ಕೋರಿಕೆಯನ್ನು ಅನುಮೋದಿಸಿದ್ದಾರೆ. ಪ್ರಮಾಣಪತ್ರ ಸಿದ್ಧವಾಗಿದೆ — ಸ್ಥಿತಿ ನೋಡಿ ಬಟನ್ ಒತ್ತಿ.</p>' +
     '<div class="cert-actions">' + refresh + '</div>' +
     back +
   '</div>';
@@ -3721,8 +3730,8 @@ function defaultCertificateHTML(t, sub, certNo){
         '</div>' +
         '<div class="cert-sign">' +
           '<div class="sig-line"></div>' +
-          '<div class="sig-name">Savita K. H.</div>' +
-          '<div class="sig-role">ಉಪ ಪ್ರಾಂಶುಪಾಲರು / Vice Principal</div>' +
+          '<div class="sig-name">' + esc(principalName()) + '</div>' +
+          '<div class="sig-role">ಪ್ರಾಂಶುಪಾಲರು / Principal</div>' +
         '</div>' +
       '</div>' +
       '<div class="cert-demo">ಇದು ಪ್ರದರ್ಶನ (Demonstration) ಪ್ರಮಾಣಪತ್ರವಾಗಿದೆ — ಯಾವುದೇ ಅಧಿಕೃತ ಪರಿಶೀಲನೆಗೆ ಅರ್ಹವಲ್ಲ.</div>' +
@@ -3762,7 +3771,7 @@ function submitAssessment(){
 
   /* Marking happens ONLY inside the submit_assessment RPC: the answer key
      never reaches the browser. The certificate is NOT minted here any more —
-     a passing participant requests it and the Vice Principal approves that
+     a passing participant requests it and the Principal approves that
      request, which is the only place a serial is minted. */
   showStageMsg('ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…', 'ok');
   toast('ಪರೀಕ್ಷೆ ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…', 'info');
@@ -3879,7 +3888,7 @@ function viewAdminShell(u){
     '</aside>' +
     '<div class="sidebar-overlay" id="sidebarOverlay" data-action="close-sidebar"></div>' +
     '<div class="main-col">' +
-      topbar(titles[state.adminSection] || 'ನಿರ್ವಾಹಕ', 'ಉಪ ಪ್ರಾಂಶುಪಾಲರು · ' + INSTITUTE, u) +
+      topbar(titles[state.adminSection] || 'ನಿರ್ವಾಹಕ', 'ಪ್ರಾಂಶುಪಾಲರು · ' + INSTITUTE, u) +
       '<main class="main">' + body + '</main>' +
     '</div>' +
   '</div>';
@@ -3912,7 +3921,7 @@ function adminOverview(){
         '<div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;">' +
           '<div style="flex:1;min-width:220px;">' +
             '<div class="strong" style="color:var(--navy);">ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ ಬಾಕಿ — ' + pendingCerts + '</div>' +
-            '<div class="small muted">' + pendingCerts + ' ಕೋರಿಕೆ(ಗಳು) ಉಪ ಪ್ರಾಂಶುಪಾಲರ ನಿರ್ಧಾರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿವೆ.</div>' +
+            '<div class="small muted">' + pendingCerts + ' ಕೋರಿಕೆ(ಗಳು) ಪ್ರಾಂಶುಪಾಲರ ನಿರ್ಧಾರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿವೆ.</div>' +
           '</div>' +
           '<button class="btn btn-primary btn-sm" data-action="admin-nav" data-to="certapprovals">ಪರಿಶೀಲಿಸಿ</button>' +
         '</div>' +
@@ -4761,7 +4770,7 @@ function adminCertificates(){
 }
 
 /* ============================================================
-   CERTIFICATE APPROVAL — the Vice Principal's side
+   CERTIFICATE APPROVAL — the Principal's side
    ============================================================ */
 const CR_STATE = { filter:'pending', query:'', view:null, reasoning:null, reason:'', busy:false };
 
@@ -4989,7 +4998,7 @@ function adminSettings(){
     '<div class="card-soft" style="line-height:2;">' +
       '<div><b>ಸಂಸ್ಥೆ:</b> ' + esc(INSTITUTE) + '</div>' +
       '<div><b>English:</b> ' + esc(INSTITUTE_EN) + '</div>' +
-      '<div><b>ನಿರ್ವಾಹಕರು:</b> Savita K. H. — ಉಪ ಪ್ರಾಂಶುಪಾಲರು / Vice Principal</div>' +
+      '<div><b>ನಿರ್ವಾಹಕರು:</b> ' + esc(principalName()) + ' — ಪ್ರಾಂಶುಪಾಲರು / Principal</div>' +
       '<div><b>Build:</b> ' + esc(APP_BUILD) + '</div>' +
       '<div><b>ನೋಂದಣಿ ಕೋಷ್ಟಕ:</b> ' + (DB.registrationsAvailable === false
         ? '<span class="badge red">ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127140000_participant_registration.sql ಚಾಲನೆ ಮಾಡಿ</span>'
@@ -8090,7 +8099,7 @@ function adminRegistrations(){
       filters + table + perTraining + pendingPreTestsCard() +
     '</div>';
 }
-/* what the Vice Principal needs to know about the pre-test itself, plus the
+/* what the Principal needs to know about the pre-test itself, plus the
    one action that reopens a paper (a retake of a finished one, or a stuck
    attempt): the answers stay in the registration record */
 /* attempts that were opened and never submitted — the office can see who still
