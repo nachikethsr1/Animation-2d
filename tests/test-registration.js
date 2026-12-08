@@ -83,7 +83,7 @@ function answerAll(t){
   ok(labels[17].indexOf('ಸದರಿ ವಿಷಯದ ಕುರಿತು ತರಬೇತಿ ಪಡೆದಿರುವಿರಾ?') > -1, 'field 18 is the previous-training question');
   eq(t.$$('[data-reg="designation_grade"]').length, 4, 'ದರ್ಜೆ offers ಎ/ಬಿ/ಸಿ/ಡಿ');
   eq(t.$$('[data-reg="caste_category"]').length, 4, 'ಜಾತಿ offers four options');
-  eq(t.$$('.reg-step').length, 3, 'three-step progress indicator');
+  eq(t.$$('.reg-step').length, 2, 'two-step progress indicator (registration, pre-test)');
   t.dom.window.close();
 
   t = await boot(dataFor({ profiles: [clone(ADMIN)] }), { uid: ADMIN.id, email: ADMIN.email, fullName: ADMIN.official_name });
@@ -159,26 +159,21 @@ function answerAll(t){
   ok(q2.indexOf('ಈ) ಸ್ಥಳೀಯ ಭತ್ಯೆ') > -1, 'question 6 option 4 is exact');
   ok(q2.indexOf('ಪ್ರತಿ ಪ್ರಶ್ನೆಗೆ 1 ಅಂಕ') > -1, 'page 2 states one mark per question');
 
-  t.clickAction('reg-review');
-  await t.settle(20);
-  ok(!t.$('.rv-grid'), 'review is blocked while answers are missing');
+  t.clickAction('reg-submit');
+  await t.settle(30);
+  ok(!t.$('.welcome'), 'submitting is blocked while answers are missing');
+  eq(t.fake.calls.rpc.filter(c => c.name === 'submit_participant_registration').length, 0,
+     'nothing is sent to the server yet');
+  ok(!!t.$('.q-block'), 'the participant stays on the paper');
 
   answerAll(t);
-  t.clickAction('reg-review');
-  await t.settle(20);
-  eq(t.$$('.rv-q').length, 10, 'review lists all ten answers');
+  ok(!t.$('[data-action="reg-review"]'), 'there is no check/review screen any more');
+  ok(!!t.$('[data-action="reg-submit"]'), 'page 2 submits the paper directly');
 
-  console.log('\nD. Review and back-navigation');
-  const review = t.$('.reg-page').textContent;
-  ok(review.indexOf('ರಮೇಶ್ ಎಂ') > -1, 'review shows the participant name');
-  ok(review.indexOf('0012345678') > -1, 'review keeps KGID leading zeros');
-  ok(review.indexOf('04-11-2026') > -1, 'attendance date is shown dd-mm-yyyy');
-  ok(review.indexOf('01-06-2010') > -1, 'service join date is shown dd-mm-yyyy');
-  ok(review.indexOf('ಇ) 8') > -1, 'review shows the chosen option text');
-
-  t.clickAction('reg-edit-1');
+  console.log('\nD. Back-navigation keeps the typing');
+  t.clickAction('reg-back');
   await t.settle(20);
-  ok(!!t.$('[data-reg="participant_name"]'), 'edit returns to page 1');
+  ok(!!t.$('[data-reg="participant_name"]'), 'back returns to page 1');
   eq(t.$('[data-reg="participant_name"]').value, 'ರಮೇಶ್ ಎಂ', 'page 1 keeps the typed name');
   eq(t.$('[data-reg="mobile"]').value, '9876543210', 'mobile is stored without +91');
   eq(t.$('[data-reg="kgid"]').value, '0012345678', 'KGID keeps leading zeros');
@@ -189,8 +184,6 @@ function answerAll(t){
   ok(t.$('[data-preq="pq1"][value="c"]').checked, 'page 2 keeps the chosen answer');
 
   console.log('\nE. Submit, welcome screen, continue');
-  t.clickAction('reg-review');
-  await t.settle(20);
   t.clickAction('reg-submit');
   t.clickAction('reg-submit');
   await t.waitFor(() => t.$('.welcome'), 5000);

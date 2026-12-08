@@ -68,7 +68,9 @@ from the browser: only the `security definer` RPCs read it.
 * `start_pre_test(p_training_id, p_restart boolean default false)` — opens an
   attempt, or returns the existing one. It never reopens a `completed` paper
   (an admin reset is needed for that); `p_restart = true` clears the draft and
-  counts a new attempt, for “ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ”.
+  counts a new attempt. The page no longer calls it with `p_restart = true`:
+  the participant writes the paper once, and only an administrator can reopen
+  it.
 * `save_pre_test_draft(p_training_id, p_draft jsonb)` — stores the half-filled
   form (page, the 18 fields, the answers typed so far; object, ≤ 32 KB). It
   ignores a late draft for a paper that is already `completed`.
@@ -410,8 +412,12 @@ switchable per training in the training editor under “ನೋಂದಣಿ ಮ�
    The answers are stored as `participant_registrations.pre_assessment`
    (`[{qid, question, position, optionId, optionText}]`), so a later change to
    the wording of a question cannot orphan an old answer.
-3. **Review.** One screen shows every field and every chosen answer with two
-   edit buttons; nothing is written until `ಸಲ್ಲಿಸಿ`.
+There is **no review screen and no “ಪರಿಶೀಲಿಸಿ” button**: page 2 ends with
+`ಸಲ್ಲಿಸಿ ಮುಂದುವರಿಯಿರಿ`, and that single button writes the record. It first
+re-checks page 1 and all ten answers, so a missing field or an unanswered
+question shows its message and nothing is sent. `← ಹಿಂದೆ` goes back to page 1
+with everything kept, and the “start again” (`ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ`) control is
+gone too — one attempt, no reset from the browser.
 
 On success the participant sees the welcome screen (inline SVG rangoli, CSS
 petals, `prefers-reduced-motion` respected) and then `ಮುಂದುವರಿಯಿರಿ` opens the
@@ -427,7 +433,7 @@ opens unless that row says `completed`:
 | state | how it is reached | what the participant sees |
 | --- | --- | --- |
 | `not_started` (no row) | never opened the page | page 1 (or page 2 if a registration row already exists, so the 18 fields are reused instead of retyped) |
-| `in_progress` | opened the page, did not submit — tab closed, refresh, lost connection, signed out, another device | the page they left, with the saved fields and answers filled in, plus `ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ` |
+| `in_progress` | opened the page, did not submit — tab closed, refresh, lost connection, signed out, another device | the page they left, with the saved fields and answers filled in, ready to submit |
 | `completed` | `submit_participant_registration()` succeeded | the portal, never the pre-test again |
 
 Opening the page, pressing start and answering questions write `in_progress`

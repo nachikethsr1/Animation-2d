@@ -1361,7 +1361,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-06 · one attempt, exam closes on submit';
+const APP_BUILD = '2026-12-08 · pre-test submits straight from page 2';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -6345,43 +6345,8 @@ document.addEventListener('click', function(e){
       break;
     }
     case 'reg-back': REG_STATE.page = 1; regFlushDraft(); render(); window.scrollTo({ top:0 }); break;
-    case 'reg-review': {
-      const miss = regValidatePage2();
-      if(miss.length){ toast(miss[0], 'error'); break; }
-      REG_STATE.page = 3;
-      regFlushDraft();
-      render();
-      window.scrollTo({ top:0 });
-      break;
-    }
-    case 'reg-edit-1': REG_STATE.page = 1; regFlushDraft(); render(); window.scrollTo({ top:0 }); break;
-    case 'reg-edit-2': REG_STATE.page = 2; regFlushDraft(); render(); window.scrollTo({ top:0 }); break;
     case 'reg-submit': regSubmit(); break;
     case 'reg-continue': regFinish(); break;
-    case 'reg-restart': {
-      confirmDialog('ಪೂರ್ವ ಪರೀಕ್ಷೆ ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ',
-        'ಈಗ ಭರ್ತಿ ಮಾಡಿರುವ ಉತ್ತರಗಳನ್ನು ಅಳಿಸಿ ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಬೇಕೇ? ನೀವು ಸಲ್ಲಿಸುವವರೆಗೆ ಪರೀಕ್ಷೆ ಪೂರ್ಣಗೊಳ್ಳುವುದಿಲ್ಲ.',
-        function(){
-          const u = currentUser();
-          const t = getTraining(REG_STATE.trainingId) || regActiveTraining();
-          REG_STATE.answers = {};
-          REG_STATE.page = 2;
-          REG_STATE.resumed = false;
-          REG_STATE.fieldErrors = {};
-          regDropDraft();
-          if(u && t && DB.preTestsAvailable !== false && sb && AUTH.session){
-            sb.rpc('start_pre_test', { p_training_id: t.id, p_restart: true })
-              .then(function(res){ if(res && res.error) throw res.error; return loadPreTestsForRead(); })
-              .then(function(){ render(); })
-              .then(null, function(){ render(); });
-          }else{
-            render();
-          }
-          toast('ಹೊಸ ಪ್ರಯತ್ನ ಸಿದ್ಧವಾಗಿದೆ — ಈಗ ಉತ್ತರಿಸಿ.', 'info');
-          window.scrollTo({ top:0 });
-        });
-      break;
-    }
     case 'reg-view': regAdminView(el.getAttribute('data-id')); break;
     case 'reg-reset-pretest': {
       const uid = el.getAttribute('data-user');
@@ -7967,7 +7932,7 @@ function regSubmit(){
   }).catch(function(err){
     REG_STATE.submitting = false;
     REG_STATE.error = regErrorMessage(err);
-    REG_STATE.page = 3;
+    REG_STATE.page = 2;
     render();
     window.scrollTo({ top:0 });
     toast(REG_STATE.error, 'error');
@@ -8004,8 +7969,7 @@ function regShell(u, inner, page){
 function regSteps(page){
   const items = [
     { n:1, label:'ನೋಂದಣಿ' },
-    { n:2, label:'ಪೂರ್ವ ಪರೀಕ್ಷೆ' },
-    { n:3, label:'ಪರಿಶೀಲನೆ' }
+    { n:2, label:'ಪೂರ್ವ ಪರೀಕ್ಷೆ' }
   ];
   return '<div class="reg-steps">' + items.map(function(it){
     const cls = page === it.n ? ' active' : (page > it.n ? ' done' : '');
@@ -8023,8 +7987,9 @@ function regHero(t, isTest){
 function viewRegistration(u){
   const t = getTraining(REG_STATE.trainingId) || regActiveTraining() || {};
   let inner;
+  /* two pages only: the paper goes straight from page 2 to the server — there
+     is no "check your answers" screen to come back to */
   if(REG_STATE.page === 2) inner = regPageTwo(t);
-  else if(REG_STATE.page === 3) inner = regReview(t);
   else inner = regPageOne(t);
   return regShell(u, inner, REG_STATE.page);
 }
@@ -8086,40 +8051,8 @@ function regPageTwo(t){
       body +
     '</div>' +
     '<div class="rg-actions">' +
+      '<span class="rg-note">ಸಲ್ಲಿಸಿದ ನಂತರ ಉತ್ತರಗಳನ್ನು ಮತ್ತೆ ತೆರೆಯಲು ಆಗುವುದಿಲ್ಲ — ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿದ್ದನ್ನು ಖಚಿತಪಡಿಸಿ.</span>' +
       '<button class="btn btn-ghost" data-action="reg-back">← ಹಿಂದೆ</button>' +
-      (REG_STATE.resumed || Object.keys(REG_STATE.answers).length
-        ? '<button class="btn btn-ghost btn-sm" data-action="reg-restart">↻ ಆರಂಭದಿಂದ ಉತ್ತರಿಸಿ</button>'
-        : '') +
-      '<button class="btn btn-primary" data-action="reg-review">ಪರಿಶೀಲಿಸಿ →</button>' +
-    '</div>';
-}
-function regReview(t){
-  const d = REG_STATE.data;
-  const rows = REG_FIELDS.map(function(f){
-    const v = str(d[f.key]).trim();
-    return '<div class="rv-row"><span class="k">' + esc(f.label) + '</span>' +
-      '<span class="v">' + (v ? esc(f.type === 'date' ? regDateText(v) : v) : '<span style="color:var(--red)">—</span>') + '</span></div>';
-  }).join('');
-  const answers = PRE_TEST_QUESTIONS.map(function(q, i){
-    const chosen = REG_STATE.answers[q.id] || '';
-    let text = '';
-    q.options.forEach(function(o){ if(o.id === chosen) text = o.text; });
-    return '<div class="rv-q"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) +
-      '<div class="a">' + esc(text || 'ಉತ್ತರಿಸಿಲ್ಲ') + '</div></div>';
-  }).join('');
-  return regHero(t, false) +
-    '<div class="reg-card">' +
-      '<div class="reg-review-h"><h2>ಭಾಗ 1 — ನೋಂದಣಿ ಮಾಹಿತಿ</h2>' +
-        '<button class="btn btn-ghost btn-sm" data-action="reg-edit-1">ತಿದ್ದುಪಡಿ ಮಾಡಿ</button></div>' +
-      '<div class="rv-grid">' + rows + '</div>' +
-    '</div>' +
-    '<div class="reg-card">' +
-      '<div class="reg-review-h"><h2>ಭಾಗ 2 — ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ ಉತ್ತರಗಳು</h2>' +
-        '<button class="btn btn-ghost btn-sm" data-action="reg-edit-2">ಉತ್ತರ ತಿದ್ದುಪಡಿ</button></div>' +
-      answers +
-    '</div>' +
-    '<div class="rg-actions">' +
-      '<button class="btn btn-ghost" data-action="reg-edit-2">← ಹಿಂದೆ</button>' +
       '<button class="btn btn-primary" data-action="reg-submit"' + (REG_STATE.submitting ? ' disabled' : '') + '>' +
         (REG_STATE.submitting ? 'ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…' : 'ಸಲ್ಲಿಸಿ ಮತ್ತು ಮುಂದುವರಿಯಿರಿ') + '</button>' +
     '</div>';

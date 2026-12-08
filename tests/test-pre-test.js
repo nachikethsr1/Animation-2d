@@ -152,9 +152,8 @@ async function bootStudent(data, opts){
   t = await bootStudent(resumed);
   answer(t, ['pq1', 'pq2', 'pq3', 'pq4', 'pq5', 'pq6', 'pq7', 'pq8', 'pq9', 'pq10']);
   ok(t.fake.tables.pre_test_attempts[0].status === 'in_progress', 'answering every question still is not a completion');
-  t.click(t.$('[data-action="reg-review"]'));
-  await t.settle(40);
-  ok(!!t.$('.rv-q'), 'the review page lists the answers');
+  ok(!t.$('[data-action="reg-review"]'), 'there is no check/review screen any more');
+  ok(!!t.$('[data-action="reg-submit"]'), 'page 2 submits directly');
   t.click(t.$('[data-action="reg-submit"]'));
   await t.waitFor(() => t.$('.welcome'), 6000);
   ok(!!t.$('.welcome'), 'the welcome screen confirms the submission');
@@ -217,20 +216,14 @@ async function bootStudent(data, opts){
   ok(!t.$('.reg-page'), 'my own completion is honoured');
   t.dom.window.close();
 
-  console.log('\nI. Restarting an unfinished attempt');
+  console.log('\nI. One attempt — no restart button');
   t = await bootStudent(resumed);
-  const restartBtn = t.$('[data-action="reg-restart"]');
-  ok(!!restartBtn, 'a resumed attempt offers a restart');
-  t.click(restartBtn);
-  await t.settle(40);
-  ok(!!t.$('[data-action="confirm-yes"]'), 'restarting asks for confirmation');
-  t.click(t.$('[data-action="confirm-yes"]'));
-  await t.settle(120);
-  const restartCall = t.fake.calls.rpc.filter(c => c.name === 'start_pre_test').pop();
-  eq(restartCall.args.p_restart, true, 'the restart is recorded by the database');
-  eq(t.fake.tables.pre_test_attempts[0].attempts, 2, 'the attempt counter goes up');
-  eq(t.fake.tables.pre_test_attempts[0].status, 'in_progress', 'a restart never marks the paper completed');
-  ok(!!t.$('.q-block') && !t.$('[data-preq="pq1"]').checked, 'the answers are cleared');
+  ok(!!t.$('.q-block'), 'a resumed attempt opens on the paper');
+  ok(!t.$('[data-action="reg-restart"]'), 'there is no restart control on the pre-test');
+  ok(t.fake.calls.rpc.filter(c => c.name === 'start_pre_test').every(c => c.args.p_restart !== true),
+     'the page never asks the database for a restart');
+  eq(t.fake.tables.pre_test_attempts[0].attempts, 1, 'the attempt counter stays at one');
+  ok(t.$('[data-preq="pq1"][value="c"]').checked, 'the saved answers are still there');
   t.dom.window.close();
 
   console.log('\nJ. The Principal');
