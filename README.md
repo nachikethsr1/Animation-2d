@@ -40,7 +40,9 @@ from the browser: only the `security definer` RPCs read it.
 ### RPCs
 
 * `submit_assessment(p_training_id, p_answers, p_feedback, p_official_name, p_kgid, p_email)`
-  — marks the paper server-side, records the submission, and returns `marks`,
+  — marks the paper server-side, records the submission (the feedback jsonb is
+  stored exactly as sent, so a multiple-choice answer is stored as a list),
+  and returns `marks`,
   `percentage`, `passed`. It no longer mints a certificate (`certificate_serial`
   stays `null`): the paper is issued by an approval.
 * `request_certificate(p_submission_id)` — the participant asks for the
@@ -257,13 +259,36 @@ format the administrator can change:
 
 | format | editor | participant |
 | --- | --- | --- |
-| ಆಯ್ಕೆ (choice) | any number of options (2–10), each editable | one choice |
+| ಆಯ್ಕೆ (choice) | any number of options (2–10), each editable | one choice, or several (see below) |
 | ರೇಟಿಂಗ್ (rating) | its own scale, any number of points, editable labels | round rating chips |
 | ವಿವರಣಾತ್ಮಕ (descriptive) | no options at all | a large free-text box |
 
+Each option question also carries an **ಆಯ್ಕೆ ವಿಧಾನ (Selection)** setting:
+
+| setting | participant | stored as |
+| --- | --- | --- |
+| ಒಂದೇ ಆಯ್ಕೆ (Single choice) — the default | radio buttons, one answer | `answers[qid] = "option"` |
+| ಹಲವು ಆಯ್ಕೆಗಳು (Multiple choice) | checkboxes: one, two, three or every option, and a tick can be taken back | `answers[qid] = ["option", "option"]` |
+
+The line under a multiple-choice question lists what is ticked
+(`ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ: …`), so the participant sees the selection before moving on.
+`ಈ ತರಬೇತಿಯು ಪ್ರಾಯೋಗಿಕಾತ್ಮವಾಗಿತ್ತೆ ?` (theoretical / practical) ships as *multiple
+choice*, because participants usually attended both; the administrator can
+switch any question either way in the editor — the wording and the options are
+never changed by the switch.
+
+Nothing extra is required in the database: `submissions.feedback` is jsonb and
+`answers` is a free-form map, so the list rides next to the old strings and
+`20261127180000_feedback_multi_choice.sql` only documents the shape and guards
+it (`feedback` must stay a jsonb object). Old submissions keep their single
+string answers and read back unchanged; the office's ಪ್ರತಿಕ್ರಿಯೆ ಉತ್ತರಗಳು →
+ಪೂರ್ಣ ಪ್ರತಿಕ್ರಿಯೆ window shows every selected option as a chip and marks the
+question *ಹಲವು ಆಯ್ಕೆ*.
+
 Questions can be reordered, edited, deleted (soft), restored and permanently
 removed; option counts are per question, never hard-coded. Completing every
-active question (and every ಭಾಗ-1 block) is required before the MCQ stage opens.
+active question (and every ಭಾಗ-1 block) is required before the MCQ stage opens —
+for a multiple-choice question one ticked option is enough.
 
 **ಪ್ರತಿಕ್ರಿಯೆ ಮುನ್ನ ಸೂಚನೆ (Notice)** — an optional free-text notice, saved in
 `trainings.feedback_notice`, shown in a highlighted card above the feedback.

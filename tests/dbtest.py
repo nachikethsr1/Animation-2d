@@ -68,6 +68,7 @@ FAIL  = '44444444-4444-4444-4444-444444444444'
 BF1   = '55555555-5555-5555-5555-555555555551'
 BF2   = '55555555-5555-5555-5555-555555555552'
 OLDADM = '77777777-7777-7777-7777-777777777777'
+MULTI = '88888888-8888-8888-8888-888888888888'
 STU3  = '66666666-6666-6666-6666-666666666663'
 STU4  = '66666666-6666-6666-6666-666666666664'
 
@@ -421,6 +422,49 @@ expect_error('anon cannot reset a pre-test', "select public.admin_reset_pre_test
 cur.execute("reset role")
 cur.execute("select count(*) from public.participant_registrations")
 check(cur.fetchone()[0] == REG_TOTAL + 2, 'no registration record was deleted', cur.fetchone())
+
+# ---------------------------------------------------------------- feedback: multiple answers
+cur.execute("insert into auth.users (id,email,raw_user_meta_data) values "
+            "(%s,'multi@example.com','{\"name\":\"ಬಹು ಆಯ್ಕೆ\"}')", (MULTI,))
+cur.execute("update public.profiles set status='approved', official_name='ಬಹು ಆಯ್ಕೆ' where id=%s", (MULTI,))
+
+FB = {
+    "ratings": {"b1": "ಉತ್ತಮ"},
+    "answers": {
+        "q_single": "ಹೌದು",
+        "q_multi": ["ಪ್ರಾಯೋಗಿಕಾತ್ಮಕ", "ಸೈದ್ಧಾಂತಿಕ (Theory)"],
+        "q_multi4": ["ಕಾಯ್ದೆ", "ವಿಧಾನ", "ನಿಯಮ", "ವಿನಿಯಮ"],
+        "q_text": "ಕಾಯ್ದೆ ಮತ್ತು ವಿಧಾನ"
+    },
+    "designation": "ಲೇಖಕರು"
+}
+as_role(MULTI)
+cur.execute("select public.submit_assessment('t_ksr', %s::jsonb, %s::jsonb, 'ಬಹು ಆಯ್ಕೆ', '1', 'multi@example.com')",
+            (json.dumps({qids[0]: '1', qids[1]: '2'}), json.dumps(FB, ensure_ascii=False)))
+cur.execute("select jsonb_typeof(feedback -> 'answers' -> 'q_multi'), "
+            "       jsonb_array_length(feedback -> 'answers' -> 'q_multi'), "
+            "       feedback -> 'answers' ->> 'q_single' "
+            "  from public.submissions where student_id=%s", (MULTI,))
+row = cur.fetchone()
+check(row == ('array', 2, 'ಹೌದು'), 'a multiple-choice feedback answer is stored as a list of options', row)
+cur.execute("select feedback -> 'answers' -> 'q_multi' ->> 0, feedback -> 'answers' -> 'q_multi' ->> 1 "
+            "  from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone() == ('ಪ್ರಾಯೋಗಿಕಾತ್ಮಕ', 'ಸೈದ್ಧಾಂತಿಕ (Theory)'), 'both selected options are kept in order')
+cur.execute("select jsonb_array_length(feedback -> 'answers' -> 'q_multi4') "
+            "  from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone()[0] == 4, 'all four selected options are kept')
+cur.execute("select count(*) from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone()[0] == 1, 'one submission per participant per training is still enforced')
+cur.execute("reset role")
+
+cur.execute("select count(*) from pg_constraint where conname = 'submissions_feedback_object'")
+check(cur.fetchone()[0] == 1, 'feedback is guarded as a json object')
+cur.execute("select col_description('public.submissions'::regclass, "
+            "  (select attnum from pg_attribute where attrelid='public.submissions'::regclass and attname='feedback'))")
+check('multiple-choice' in (cur.fetchone()[0] or ''), 'the answer shape is documented on the column')
+cur.execute("select count(*) from pg_policies where tablename='submissions' "
+            " and policyname='submissions_select_own_or_admin'")
+check(cur.fetchone()[0] == 1, 'the submissions read policy is untouched')
 
 print('\n' + ('DB OK' if not fails else 'DB FAILED: ' + ', '.join(fails)))
 sys.exit(1 if fails else 0)

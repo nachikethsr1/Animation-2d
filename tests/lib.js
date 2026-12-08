@@ -8,6 +8,8 @@ const APP = path.join(__dirname, '..', 'Ksgdhvsjh.html');
 
 function clone(v){ return JSON.parse(JSON.stringify(v)); }
 
+function strName(v){ return v === null || v === undefined ? '' : String(v); }
+
 function makeFake(db, opts){
   const calls = { rpc: [], writes: [] };
   const tables = clone(db);
@@ -104,6 +106,45 @@ function makeFake(db, opts){
     return {
       then(onOk, onErr){
         return Promise.resolve().then(function(){
+          /* ---------------------------------------------------- assessment */
+          if(name === 'submit_assessment'){
+            const t = (tables.trainings || []).filter(function(x){ return x.id === args.p_training_id; })[0];
+            if(!t) return rpcError('training-not-found', 'P0002');
+            const subs = tables.submissions || (tables.submissions = []);
+            if(subs.some(function(x){ return x.student_id === opts.uid && x.training_id === args.p_training_id; })){
+              return rpcError('already-submitted', '23505');
+            }
+            const questions = (tables.training_questions || []).filter(function(q){
+              return q.training_id === args.p_training_id;
+            });
+            const answers = args.p_answers || {};
+            const name = strName(args.p_official_name) || '';
+            /* the stand-in key is "the first option is right" */
+            let correct = 0;
+            questions.forEach(function(q){ if(String(answers[q.id]) === '0') correct += 1; });
+            const total = questions.length || 1;
+            const pct = Math.round(correct * 100 / total);
+            const passing = Number(t.passing) || 70;
+            const row = {
+              id: 'sub-' + (subs.length + 1), student_id: opts.uid,
+              training_id: args.p_training_id, training_title: t.title,
+              official_name: name, kgid: args.p_kgid || '', email: args.p_email || '',
+              designation: (args.p_feedback && args.p_feedback.designation) || '',
+              answers: answers,
+              /* stored exactly as the RPC stores it: a jsonb blob */
+              feedback: clone(args.p_feedback || { ratings:{}, answers:{} }),
+              correct_count: correct, wrong_count: total - correct,
+              total_marks: total, marks_obtained: correct, percentage: pct,
+              passing_percent: passing, pass_status: pct >= passing,
+              submitted_at: now(), certificate_serial: null
+            };
+            subs.push(row);
+            return { data: {
+              marks: correct, percentage: pct, passed: row.pass_status,
+              correct_count: correct, total_marks: total, certificate_serial: null
+            }, error: null };
+          }
+
           /* ---------------------------------------------------- registration */
           if(name === 'submit_participant_registration'){
             const list = tables.participant_registrations || (tables.participant_registrations = []);

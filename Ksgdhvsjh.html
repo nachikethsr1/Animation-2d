@@ -1356,7 +1356,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-06 · pre-test state · admin dtiblrurban@gmail.com · principal';
+const APP_BUILD = '2026-12-06 · feedback multiple choice';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -1388,6 +1388,13 @@ const FB_FORMATS = {
   text:   'ವಿವರಣಾತ್ಮಕ (Descriptive)'
 };
 
+/* ಭಾಗ-2 selection mode. single = radio (the original behaviour),
+   multi = checkbox: one, two, three or every option may be ticked. */
+const FB_SELECT_MODES = {
+  single: 'ಒಂದೇ ಆಯ್ಕೆ (Single choice)',
+  multi:  'ಹಲವು ಆಯ್ಕೆಗಳು (Multiple choice)'
+};
+
 /* The default ಭಾಗ-2 paper. It is preloaded into every new training and shown
    when an older training has no ಭಾಗ-2 questions yet. Wording and options are
    exactly those supplied by the institute. */
@@ -1405,9 +1412,13 @@ const PART2_DEFAULT = [
     options: ['ತುಂಬಾ ಉಪಯುಕ್ತ', 'ಉಪಯುಕ್ತ', 'ಸಾಧಾರಣ']
   },
   {
+    /* theoretical / practical: a participant usually attended both, so this
+       question ships as multiple choice (the administrator can switch it back
+       to a single answer in the training editor) */
     id: 'p2_default_3',
     text: 'ಈ ತರಬೇತಿಯು ಪ್ರಾಯೋಗಿಕಾತ್ಮವಾಗಿತ್ತೆ ?',
     format: 'choice',
+    multi: true,
     options: ['ಪ್ರಾಯೋಗಿಕಾತ್ಮಕ', 'ಸೈದ್ಧಾಂತಿಕ (Theory)']
   },
   {
@@ -2116,11 +2127,16 @@ function normalizePart2Question(q, i){
     options = options.filter(function(o){ return o !== ''; });
     if(options.length < 2) options = format === 'rating' ? ['1','2','3','4','5'] : ['',''];
   }
+  /* multi = the participant may tick more than one option. It is stored with
+     the question, so it survives a save on every deployment (the new columns
+     when they exist, the legacy jsonb column when they do not). */
+  const multi = format === 'text' ? false : !!(q.multi === true || q.multiple === true);
   return {
     id: str(q.id) || ('p2_legacy_' + (i + 1)),
     text: str(q.text),
     format: format,
     options: options,
+    multi: multi,
     deleted: !!q.deleted
   };
 }
@@ -2147,6 +2163,30 @@ function part1Active(t){
 }
 function part2Active(t){
   return ((t && t.feedback && t.feedback.part2) || []).filter(function(q){ return !q.deleted; });
+}
+
+/* ---- ಭಾಗ-2 answers: one shape for single and multiple choice ----------
+   A single-choice answer is the option text, exactly as it always was, so
+   every submission stored before this change still reads. A multiple-choice
+   answer is the list of the selected option texts, in the order the
+   administrator wrote them. Both go through these helpers, so no caller has
+   to care which of the two it is holding. */
+function fbAnswerList(v){
+  if(Array.isArray(v)){
+    return v.map(function(x){ return str(x).trim(); }).filter(function(x){ return x !== ''; });
+  }
+  const one = str(v).trim();
+  return one ? [one] : [];
+}
+function fbAnswerText(v){
+  return fbAnswerList(v).join(' · ');
+}
+function fbAnswerChips(v){
+  const list = fbAnswerList(v);
+  if(!list.length) return '<span class="muted">—</span>';
+  return list.map(function(o){
+    return '<span class="badge blue" style="margin:2px 4px 2px 0;">' + esc(o) + '</span>';
+  }).join('');
 }
 
 /* ---- rows -> view shapes ---- */
@@ -2673,6 +2713,18 @@ function bindPostRender(){
     });
   });
 
+  $$('[data-p2multi]').forEach(el => {
+    el.addEventListener('change', function(){
+      if(!state.editing || !state.editing.feedback) return;
+      const i = Number(el.getAttribute('data-p2multi'));
+      const q = (state.editing.feedback.part2 || [])[i];
+      if(!q) return;
+      q.multi = el.value === 'multi';
+      if(q.format === 'text') q.multi = false;
+      render();
+    });
+  });
+
   $$('[data-p2count]').forEach(el => {
     el.addEventListener('change', function(){
       if(!state.editing || !state.editing.feedback) return;
@@ -2711,6 +2763,25 @@ function bindPostRender(){
       if(!state.draft) return;
       state.draft.feedback.answers[el.dataset.fb] = el.value;
       persistDraft();
+    });
+  });
+
+  /* ---- ಭಾಗ-2 multiple choice: collect every ticked box of the question ---- */
+  $$('input[data-fbm]').forEach(function(el){
+    el.addEventListener('change', function(){
+      if(!state.draft) return;
+      if(!state.draft.feedback) state.draft.feedback = { ratings:{}, answers:{} };
+      if(!state.draft.feedback.answers) state.draft.feedback.answers = {};
+      const qid = el.getAttribute('data-fbm');
+      /* read the DOM back so the stored list follows the administrator's
+         option order, not the order the participant clicked */
+      const picked = $$('input[data-fbm="' + qid + '"]')
+        .filter(function(b){ return b.checked; })
+        .map(function(b){ return b.value; });
+      state.draft.feedback.answers[qid] = picked;
+      persistDraft();
+      const line = document.querySelector('[data-fbpicked="' + qid + '"]');
+      if(line) line.innerHTML = fbPickedLine(picked);
     });
   });
 
@@ -3145,7 +3216,7 @@ function isFeedbackComplete(t){
     const val = (fb.answers || {})[q.id];
     if(q.format === 'text'){
       if(!String(val||'').trim()) return false;
-    }else if(!val){
+    }else if(!fbAnswerList(val).length){
       return false;
     }
   }
@@ -3330,6 +3401,12 @@ function part1ParticipantCard(b, i, d){
 }
 
 /* one ಭಾಗ-2 question: choose / rating / descriptive */
+/* the line under a multiple-choice question that lists the current selection */
+function fbPickedLine(picked){
+  return picked.length
+    ? 'ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ: <b>' + esc(picked.join(' · ')) + '</b>'
+    : '<span class="muted">ಇನ್ನೂ ಯಾವುದೇ ಆಯ್ಕೆ ಮಾಡಿಲ್ಲ.</span>';
+}
 function part2ParticipantCard(q, i, d){
   const val = (d.answers || {})[q.id];
   let control = '';
@@ -3342,6 +3419,19 @@ function part2ParticipantCard(q, i, d){
         ' data-fbgroup="' + esc(q.id) + '"' + (val === o ? ' checked' : '') +
         '><span>' + esc(o) + '</span></label>';
     }).join('') + '</div>';
+  }else if(q.multi){
+    /* multiple choice: every option is a checkbox, so the participant can
+       tick one, two or all of them — and untick what they picked by mistake */
+    const picked = fbAnswerList(val);
+    const rowCls  = q.format === 'rating' ? 'scale-row' : 'rating-row';
+    const itemCls = q.format === 'rating' ? 'scale'     : 'pill';
+    control = '<div class="' + rowCls + '">' + (q.options || []).map(function(o){
+      return '<label class="' + itemCls + '"><input type="checkbox" name="fbm_' + esc(q.id) + '" value="' + esc(o) + '"' +
+        ' data-fbm="' + esc(q.id) + '"' + (picked.indexOf(o) > -1 ? ' checked' : '') +
+        '><span>' + esc(o) + '</span></label>';
+    }).join('') + '</div>' +
+    '<div class="fb-picked" data-fbpicked="' + esc(q.id) + '" style="margin-top:9px;">' + fbPickedLine(picked) + '</div>' +
+    '<div class="tiny muted" style="margin-top:2px;">ಒಂದು ಅಥವಾ ಹೆಚ್ಚು ಆಯ್ಕೆಗಳನ್ನು ಗುರುತಿಸಬಹುದು.</div>';
   }else{
     control = '<div class="rating-row">' + (q.options || []).map(function(o){
       return '<label class="pill"><input type="radio" name="fb_' + esc(q.id) + '" value="' + esc(o) + '"' +
@@ -4172,6 +4262,16 @@ function p2FormatSelect(q, i){
   '</select>';
 }
 
+function p2SelectModeSelect(q, i){
+  const mode = q.multi ? 'multi' : 'single';
+  return '<select data-p2multi="' + i + '">' +
+    Object.keys(FB_SELECT_MODES).map(function(k){
+      return '<option value="' + k + '"' + (mode === k ? ' selected' : '') + '>' +
+        esc(FB_SELECT_MODES[k]) + '</option>';
+    }).join('') +
+  '</select>';
+}
+
 function p2OptionsEditor(q, i){
   if(q.format === 'text'){
     return '<div class="tiny muted" style="margin-top:6px;line-height:1.8;">' +
@@ -4214,6 +4314,10 @@ function p2AdminQuestion(q, i, activeNo){
           : '<input type="number" min="2" max="20" data-p2count="' + i + '" value="' + (q.options || []).length + '">') +
       '</label>' +
     '</div>' +
+    (q.format === 'text'
+      ? ''
+      : '<label class="field"><span>ಆಯ್ಕೆ ವಿಧಾನ (Selection)</span>' + p2SelectModeSelect(q, i) +
+        '<div class="field-hint">ಒಂದೇ ಆಯ್ಕೆ = ಒಂದು ಮಾತ್ರ ಆರಿಸಬಹುದು (radio). ಹಲವು ಆಯ್ಕೆಗಳು = ಒಂದು, ಎರಡು ಅಥವಾ ಎಲ್ಲಾ ಆಯ್ಕೆಗಳನ್ನು ಗುರುತಿಸಬಹುದು (checkbox).</div></label>') +
     p2OptionsEditor(q, i) +
   '</div>';
 }
@@ -4715,7 +4819,7 @@ function feedbackAnswerCounts(sub, t){
     if(ratings[b.id] || ratings[String(i)]) a1 += 1;
   });
   p2.forEach(function(q){
-    if(sub.feedback && sub.feedback.answers && str(sub.feedback.answers[q.id]).trim()) a2 += 1;
+    if(sub.feedback && sub.feedback.answers && fbAnswerText(sub.feedback.answers[q.id])) a2 += 1;
   });
   return { p1:a1, p1Total:p1.length, p2:a2, p2Total:p2.length };
 }
@@ -6087,9 +6191,13 @@ function viewSubmissionModal(id){
     if(qs.length){
       return qs.map(function(q, i){
         const ans = (fb.answers || {})[q.id];
+        const shown = q.format === 'text'
+          ? esc(str(ans).trim() || '—')
+          : fbAnswerChips(ans);
         return '<div style="padding:10px 0;border-bottom:1px solid var(--line-soft);">' +
-          '<div class="small strong" style="color:var(--darkblue);">' + (i + 1) + '. ' + esc(q.text) + '</div>' +
-          '<div class="small" style="margin-top:4px;white-space:pre-line;">' + esc(str(ans).trim() || '—') + '</div>' +
+          '<div class="small strong" style="color:var(--darkblue);">' + (i + 1) + '. ' + esc(q.text) +
+            (q.multi ? ' <span class="badge gold">ಹಲವು ಆಯ್ಕೆ</span>' : '') + '</div>' +
+          '<div class="small" style="margin-top:4px;white-space:pre-line;">' + shown + '</div>' +
         '</div>';
       }).join('');
     }
