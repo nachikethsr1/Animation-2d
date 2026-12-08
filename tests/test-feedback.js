@@ -179,6 +179,51 @@ async function reRender(t){
   eq(fb.answers.q_text, 'ಕಾಯ್ದೆ ಮತ್ತು ವಿಧಾನಗಳು', 'the descriptive answer is stored');
   const rpc = t.fake.calls.rpc.filter(c => c.name === 'submit_assessment')[0];
   eq(rpc.args.p_feedback.answers.q_multi.length, 2, 'the RPC received the list, not only the last click');
+
+  console.log('\nF2. One attempt only — the exam is closed after submitting');
+  await t.settle(80);
+  ok(!!t.$('.result-hero'), 'the result screen is shown as soon as the paper is in');
+  ok((t.$('.form-msg.lock') || {}).textContent.indexOf('ಒಮ್ಮೆ ಮಾತ್ರ') > -1,
+     'the result screen says the attempt was the only one');
+  ok(!t.$('input[name^="ans_"]'), 'the exam questions are gone');
+  ok(!t.$('input[data-fbm]') && !t.$('input[data-fbgroup]'), 'the feedback controls are gone');
+  ok(!t.$('[data-det="email"]'), 'the participant details form is gone');
+  eq(t.$$('.step.locked').length, 3, 'details, feedback and exam are locked in the stepper');
+  ok(t.$$('.step').filter(s => !s.classList.contains('locked')).length === 2,
+     'only the result and the certificate steps stay open');
+  ok(t.$$('.step.locked')[0].textContent.indexOf('🔒') > -1, 'the closed steps show a lock');
+
+  t.click(t.$('.step.locked'));
+  await t.settle(50);
+  ok(!!t.$('.result-hero'), 'clicking a closed step leaves the student on the result');
+  ok(!t.$('input[data-fbm]') && !t.$('[data-det="email"]'), 'and opens none of the closed stages');
+  ok(t.document.getElementById('toasts').textContent.indexOf('ಹಿಂದಿನ ಹಂತಗಳನ್ನು ತೆರೆಯಲಾಗುವುದಿಲ್ಲ') > -1,
+     'and says why');
+
+  t.click(t.$('[data-action="student-nav"][data-to="dashboard"]'));
+  await t.settle(60);
+  const reopen = t.$('[data-action="open-training"][data-id="t_fb"]');
+  ok(!!reopen, 'the training is still on the dashboard');
+  ok(reopen.textContent.indexOf('ಫಲಿತಾಂಶ') > -1, 'the card now offers the result, not the training');
+  t.click(reopen);
+  await t.settle(60);
+  ok(!!t.$('.result-hero'), 're-opening the training lands on the result');
+  ok(!t.$('input[name^="ans_"]') && !t.$('input[data-fbm]'), 'the exam and the feedback cannot be reached again');
+  t.dom.window.close();
+
+  console.log('\nF3. Still closed in a fresh browser');
+  const closedTables = clone(t.fake.tables);
+  t = await boot(dataFor({
+    trainings: closedTables.trainings,
+    training_questions: closedTables.training_questions,
+    submissions: closedTables.submissions
+  }), { uid: STUDENT.id, email: STUDENT.email, fullName: STUDENT.official_name });
+  await t.waitFor(() => t.$('.app-shell'));
+  t.click(t.$('[data-action="open-training"][data-id="t_fb"]'));
+  await t.settle(60);
+  ok(!!t.$('.result-hero'), 'the result opens');
+  ok(!t.$('input[data-fbm]') && !t.$('input[name^="ans_"]'), 'nothing from the closed stages is rebuilt');
+  eq(t.fake.tables.submissions.length, 1, 'the paper was not submitted a second time');
   t.dom.window.close();
 
   console.log('\nG. The office reads the saved answers back');

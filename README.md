@@ -293,6 +293,28 @@ for a multiple-choice question one ticked option is enough.
 **ಪ್ರತಿಕ್ರಿಯೆ ಮುನ್ನ ಸೂಚನೆ (Notice)** — an optional free-text notice, saved in
 `trainings.feedback_notice`, shown in a highlighted card above the feedback.
 
+## One attempt — the exam closes on submit
+
+A training is a five-step workflow (ವಿವರಗಳು → ಪ್ರತಿಕ್ರಿಯೆ → ಮೌಲ್ಯಮಾಪನ → ಫಲಿತಾಂಶ →
+ಪ್ರಮಾಣಪತ್ರ). The assessment is a **single attempt**, and the moment
+`submit_assessment()` stores the paper the earlier three steps are closed for
+good — on that browser, after a reload, and on any other device:
+
+* the database refuses a second paper (`unique (student_id, training_id)` plus
+  the `already-submitted` refusal inside the RPC), so this is not just a hidden
+  button;
+* the stepper shows 🔒 on ವಿವರಗಳು / ಪ್ರತಿಕ್ರಿಯೆ / ಮೌಲ್ಯಮಾಪನ, and clicking one
+  keeps the participant on the result with an explanation;
+* `open-training` (dashboard card, sidebar, any stored draft) always lands on
+  the result, so the questions, the chosen answers and the feedback can never be
+  reopened; only `ಫಲಿತಾಂಶ` and (when passed) `ಪ್ರಮಾಣಪತ್ರ` stay reachable;
+* the result screen states it in words: *ಈ ಪರೀಕ್ಷೆಯನ್ನು ಒಮ್ಮೆ ಮಾತ್ರ
+  ತೆಗೆದುಕೊಳ್ಳಬಹುದು — ಸಲ್ಲಿಸಿದ ನಂತರ ಪ್ರಶ್ನೆಗಳು, ಪ್ರತಿಕ್ರಿಯೆ ಮತ್ತು ವಿವರಗಳನ್ನು ಮತ್ತೆ
+  ತೆರೆಯಲು ಆಗುವುದಿಲ್ಲ.*
+
+Admins are unaffected: ಫಲಿತಾಂಶಗಳು / ಪ್ರತಿಕ್ರಿಯೆ ಉತ್ತರಗಳು / ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆಗಳು
+still show the full submission.
+
 ## Certificate designer
 
 The manual designer (upload a PNG/JPG background, drag labels, set position,

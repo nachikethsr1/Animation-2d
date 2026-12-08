@@ -332,6 +332,11 @@ input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink);}
 .step.done .s-label{color:var(--darkblue);}
 .step.clickable{cursor:pointer;}
 .step.clickable:hover .s-dot{border-color:var(--gold);}
+/* a stage that is closed for good (the paper is already submitted) */
+.step.locked{opacity:.45;cursor:not-allowed;}
+.step.locked .s-dot{background:#EFEFEA;border-style:dashed;color:#8A8474;}
+.step.locked .s-label{color:#9A9484;}
+.form-msg.lock{background:#FBF3E7;border:1px solid #E7D9B4;color:#7A5A16;}
 
 /* ============================================================
    12. SESSION / RATING BLOCKS (FEEDBACK)
@@ -1356,7 +1361,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-06 · feedback multiple choice';
+const APP_BUILD = '2026-12-06 · one attempt, exam closes on submit';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -3180,11 +3185,25 @@ function openTraining(id){
   render();
 }
 
+/* One attempt, and no way back: once submit_assessment() has stored the paper
+   the earlier stages are closed on every device, not just hidden. The
+   database enforces the same thing (unique (student_id, training_id) plus the
+   'already-submitted' refusal inside the RPC), so this is only the doorway. */
+function examLocked(){
+  const u = currentUser();
+  const t = getTraining(state.trainingId);
+  return !!(u && t && getSubmission(u.id, t.id));
+}
+const EXAM_LOCK_MSG = 'ಪರೀಕ್ಷೆಯನ್ನು ಒಮ್ಮೆ ಸಲ್ಲಿಸಿದ ನಂತರ ಹಿಂದಿನ ಹಂತಗಳನ್ನು ತೆರೆಯಲಾಗುವುದಿಲ್ಲ.';
+
 function stageAccessible(n){
   const u = currentUser();
   const t = getTraining(state.trainingId);
   if(!u || !t) return false;
   const sub = getSubmission(u.id, t.id);
+
+  /* submitted ⇒ only the result (and the certificate, if passed) */
+  if(sub) return n === 4 || (n === 5 && !!sub.result.passed);
 
   if(n === 1) return true;
   if(n === 2) return isDetailsComplete();
@@ -3232,12 +3251,17 @@ function viewWorkflowShell(u){
   }
   const sub = getSubmission(u.id, t.id);
 
+  const locked = !!sub;
   const stepsHtml = STAGES.map(s => {
     const accessible = stageAccessible(s.n);
+    /* every stage before the result is struck out once the paper is in */
+    const closed = locked && s.n < 4;
     const cls = 'step' + (state.stage === s.n ? ' active' : '') +
-      (state.stage > s.n ? ' done' : '') + (accessible ? ' clickable' : '');
-    return '<div class="' + cls + '" data-action="goto-stage" data-n="' + s.n + '">' +
-      '<div class="s-dot">' + (state.stage > s.n ? '✓' : s.n) + '</div>' +
+      (state.stage > s.n ? ' done' : '') + (accessible ? ' clickable' : '') +
+      (closed ? ' locked' : '');
+    return '<div class="' + cls + '" data-action="goto-stage" data-n="' + s.n + '"' +
+        (closed ? ' title="' + esc(EXAM_LOCK_MSG) + '"' : '') + '>' +
+      '<div class="s-dot">' + (closed ? '🔒' : (state.stage > s.n ? '✓' : s.n)) + '</div>' +
       '<div class="s-label">' + esc(s.label) + '</div>' +
     '</div>';
   }).join('');
@@ -3511,6 +3535,13 @@ function stageResult(t, sub){
   const circ = 2 * Math.PI * radius;
   const offset = circ * (1 - r.pct / 100);
 
+  /* the paper is final: this is the one attempt, and the earlier stages are
+     closed — say so on the screen itself, not only in a toast */
+  const finalNote = '<div class="form-msg lock show" style="max-width:560px;margin:14px auto 0;">' +
+      'ಈ ಪರೀಕ್ಷೆಯನ್ನು ಒಮ್ಮೆ ಮಾತ್ರ ತೆಗೆದುಕೊಳ್ಳಬಹುದು — ಸಲ್ಲಿಸಿದ ನಂತರ ಪ್ರಶ್ನೆಗಳು, ಪ್ರತಿಕ್ರಿಯೆ ಮತ್ತು ವಿವರಗಳನ್ನು ' +
+      'ಮತ್ತೆ ತೆರೆಯಲು ಆಗುವುದಿಲ್ಲ.' +
+    '</div>';
+
   return '<div class="result-hero">' +
       '<div class="badge ' + (r.passed ? 'green' : 'red') + '" style="margin-bottom:14px;">' +
         (r.passed ? 'ಉತ್ತೀರ್ಣ' : 'ಅನುತ್ತೀರ್ಣ') + '</div>' +
@@ -3535,6 +3566,7 @@ function stageResult(t, sub){
         '<div class="rs-item"><div class="rs-label">ಪಡೆದ ಅಂಕಗಳು</div><div class="rs-value">' + r.marks + '/' + r.total + '</div></div>' +
         '<div class="rs-item"><div class="rs-label">ಶೇಕಡಾವಾರು</div><div class="rs-value">' + r.pct + '%</div></div>' +
       '</div>' +
+      finalNote +
     '</div>' +
     '<div class="card">' +
       '<div class="row" style="justify-content:space-between;">' +
@@ -6442,6 +6474,12 @@ document.addEventListener('click', function(e){
     case 'goto-stage': {
       const n = Number(el.getAttribute('data-n'));
       if(!n) break;
+      if(examLocked() && n < 4){
+        toast(EXAM_LOCK_MSG, 'error');
+        state.stage = 4;
+        render();
+        break;
+      }
       if(!stageAccessible(n)){
         toast('ಈ ಹಂತವು ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಹಿಂದಿನ ಹಂತಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ.','info');
         break;
@@ -6457,6 +6495,13 @@ document.addEventListener('click', function(e){
       const u = currentUser();
       const t = getTraining(state.trainingId);
       if(!u || !t || !state.draft) break;
+
+      /* the paper is in — nothing left to walk through */
+      if(examLocked()){
+        state.stage = 4;
+        render();
+        break;
+      }
 
       if(state.stage === 1){
         const d = state.draft.details || {};
@@ -6502,6 +6547,12 @@ document.addEventListener('click', function(e){
       break;
     }
     case 'stage-prev': {
+      if(examLocked()){
+        toast(EXAM_LOCK_MSG, 'error');
+        state.stage = 4;
+        render();
+        break;
+      }
       if(state.stage > 1){
         state.stage = state.stage - 1;
         if(state.draft) state.draft.stage = Math.min(state.stage, 3);

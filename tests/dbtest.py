@@ -455,6 +455,12 @@ cur.execute("select jsonb_array_length(feedback -> 'answers' -> 'q_multi4') "
 check(cur.fetchone()[0] == 4, 'all four selected options are kept')
 cur.execute("select count(*) from public.submissions where student_id=%s", (MULTI,))
 check(cur.fetchone()[0] == 1, 'one submission per participant per training is still enforced')
+# one attempt only: the same participant cannot submit the paper twice
+expect_error('a second submission of the same paper is refused',
+             "select public.submit_assessment('t_ksr', %s::jsonb, '{}'::jsonb, 'ಬಹು ಆಯ್ಕೆ', '1', 'multi@example.com')",
+             (json.dumps({qids[0]: '1', qids[1]: '2'}),), 'already-submitted')
+cur.execute("select count(*) from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone()[0] == 1, 'the refusal left exactly one paper in the register')
 cur.execute("reset role")
 
 cur.execute("select count(*) from pg_constraint where conname = 'submissions_feedback_object'")
