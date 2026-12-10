@@ -3076,7 +3076,7 @@ function admPostRowsHtml(roster){
       '<td class="td-name">' + esc(r.name || '—') + '</td>' +
       '<td>' + esc(r.kgid || '—') + '</td>' +
       '<td>' + esc(r.email || '—') + '</td>' +
-      '<td>' + (s ? preTestBadge('completed') : '<span class="badge grey">ಸಲ್ಲಿಸಿಲ್ಲ</span>') + '</td>' +
+      '<td>' + (s ? '<span class="badge green">ಸಲ್ಲಿಸಲಾಗಿದೆ</span>' : '<span class="badge grey">ಸಲ್ಲಿಸಿಲ್ಲ</span>') + '</td>' +
       '<td>' + (s ? s.result.correct + ' / ' + s.result.totalQuestions : '—') + '</td>' +
       '<td>' + (s ? s.result.marks + ' / ' + s.result.total : '—') + '</td>' +
       '<td>' + (s ? s.result.pct + '%' : '—') + '</td>' +
