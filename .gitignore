@@ -1,2 +1,4 @@
 node_modules/
 tests/out.xlsx
+tests/out-pre.xlsx
+tests/out-post.xlsx

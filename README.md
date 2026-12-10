@@ -77,6 +77,11 @@ from the browser: only the `security definer` RPCs read it.
 * `admin_reset_pre_test(p_user_id, p_training_id)` — admin only: sets one
   participant's paper back to `in_progress` and counts a retake. The stored
   registration and its answers are never deleted.
+* `admin_post_test_analysis(p_training_id)` — admin only, read-only. Returns the
+  per-question option counts, how many answered, how many were right and the
+  correct option for one training. It is the only way an answer key leaves the
+  server: `security definer`, an `is_admin()` guard and no execute grant for
+  `anon` (see *The admin dashboard* below).
 
 ### Storage
 
@@ -244,16 +249,20 @@ restored and permanently removed, and the layout reflows automatically.
 
 The participant sees each block as a styled card (day, date, session range,
 subject, question, lecturer) and rates that day with exactly four options, in
-this order: **ಅತ್ಯುತ್ತಮ / ಉತ್ತಮ / ಸಾಧಾರಣ / ಅತೃಪ್ತಿಕರ**. The four options are fixed
-institute-wide (`PART1_RATINGS`), so they are shown read-only in the
-administrator's block editor and are not administered per question. The chosen
-Kannada value is stored in `submissions.feedback.ratings[blockId]` (the map shape
-already used by earlier submissions, so nothing had to change in the database)
-and the administrator sees it in the feedback detail view. Rows saved while the
-form briefly offered English wording (`Excellent`, `Good`, `Average`,
-`Unsatisfied`) are displayed through `PART1_RATING_ALIASES`, so the office reads
-the Kannada label without the stored answer being rewritten; Kannada answers
-collected before this update display unchanged.
+this order: **ಅತ್ಯುತ್ತಮ / ಅತಿ ಉತ್ತಮ / ಉತ್ತಮ / ಸಾಧಾರಣ** — positive or neutral
+only. The earlier form ended with a negative option (*ಅತೃಪ್ತಿಕರ*); it is no
+longer offered anywhere. The four options are fixed institute-wide
+(`PART1_RATINGS`), so they are shown read-only in the administrator's block
+editor and are not administered per question. The chosen Kannada value is stored
+in `submissions.feedback.ratings[blockId]` (the map shape already used by
+earlier submissions, so nothing had to change in the database) and the
+administrator sees it in the feedback detail view. Rows saved while the form
+briefly offered English wording (`Excellent`, `Good`, `Average`, `Unsatisfied`)
+are displayed through `PART1_RATING_ALIASES`, so the office reads the Kannada
+label without the stored answer being rewritten. **Historic answers keep their
+own label**: a row that answered *ಅತೃಪ್ತಿಕರ* keeps saying so on every admin
+screen and is counted as its own slice of the distribution — nothing is deleted
+or rewritten.
 
 **ಭಾಗ-2 — ತರಬೇತಿ ಉಪಯುಕ್ತತೆ ಕುರಿತು ಹಿಮ್ಮಾಹಿತಿ.** The eight institute questions
 are preloaded with exactly the wording and options supplied. Each question has a
@@ -482,6 +491,106 @@ three state RPCs (it backfills existing registrations: a complete paper becomes
 without the migration a training save drops the new column automatically (the
 write retries without it), but the registration pages stay dormant.
 
+## The admin dashboard — six sections in workflow order
+
+The hamburger (three-line) menu of the admin shell carries the six sections the
+Principal works through, in this exact order, numbered 1–6:
+
+| # | section | what it answers |
+| --- | --- | --- |
+| 1 | ನೋಂದಣಿ (Registration) | how many students registered, and who they are |
+| 2 | ಪೂರ್ವ ಪರೀಕ್ಷೆ (Pre-Test) | who attended the pre-test, who finished, who is pending |
+| 3 | ಅಂತ್ಯ ಪರೀಕ್ಷೆ (Post-Test) | scores, per-student papers and per-question analysis |
+| 4 | ಪ್ರತಿಕ್ರಿಯೆ (Feedback) | how the sessions were rated, question by question |
+| 5 | ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ (Certificate Approval) | what is pending, what was decided |
+| 6 | ಪ್ರಮಾಣಪತ್ರ ವಿನ್ಯಾಸ (Certificate Design) | the template, unchanged |
+
+The older tools — ಸಾರಾಂಶ (the summary dashboard), ತರಬೇತಿ ನಿರ್ವಹಣೆ (the training
+editor), ಫಲಿತಾಂಶಗಳು, ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆ, ಖಾತೆಗಳು, ಡೇಟಾ ಬ್ಯಾಕಪ್ and ಸಂಯೋಜನೆಗಳು —
+sit below them under *ಇತರ ಸಾಧನಗಳು*, so reorganizing the menu removed nothing.
+Every section that needs it carries the training selector in its header; the
+dashboard opens on **Registration** and shows a pending-approval banner while
+the Principal still has certificate requests to decide.
+
+Every number comes from the rows Supabase returns for the signed-in admin
+(`participant_registrations`, `pre_test_attempts`, `submissions`,
+`certificate_requests`, `certificates`, `profiles`) — never from a hard-coded
+list and never from "the rows currently on screen". Search boxes filter the
+table in the browser; a draft, a reload or pagination never changes the totals.
+
+**Registration.** Total registrations, the count for the selected training,
+today's registrations and how many rows the filter is showing, then a searchable
+table (name, KGID, e-mail, department, training, submitted, pre-test state). Each
+row opens the full registration — all 18 fields, the ten pre-training answers and
+the pre-test state — and `Excel ಡೌನ್‌ಲೋಡ್` writes the 32-column workbook described
+below.
+
+**Pre-Test.** Four cards — registered, attended (opened the paper), completed,
+not attempted. The list shows name, KGID, e-mail, attempt status, how many of the
+ten questions were answered and both timestamps; the status filter can also show
+the students who never started, and every row opens the full paper: the student's
+details, every question with the option they chose, and an explicit note that the
+pre-test is **not marked** (there is no answer key for it, and that has not
+changed).
+
+**Post-Test.** Four cards — registered, submitted, passed (with the average
+score), not attended. Rows carry correct answers, marks, percentage, result and
+the submission time; `ವಿವರ` opens the paper with a ✔/✘ on every question and the
+correct option printed for the administrator. Below the list sits **ಪ್ರಶ್ನೆ ಮಟ್ಟದ
+ವಿಶ್ಲೇಷಣೆ**: per question, every option with the number of students who chose it,
+the percentage and the correct answer, plus how many answered and how many were
+right.
+
+### Excel reports (real `.xlsx`, always available)
+
+`ಪೂರ್ವ ಪರೀಕ್ಷೆ Excel ವರದಿ` and `ಅಂತ್ಯ ಪರೀಕ್ಷೆ Excel ವರದಿ` build the workbook in
+the browser with the same OOXML + ZIP writer the registration export already
+used — no library, no CDN, no server round-trip. Both buttons stay enabled with
+zero rows: the workbook is still produced and carries *“ಯಾವುದೇ ದಾಖಲೆ ಇಲ್ಲ”*
+instead of silently doing nothing.
+
+* **Pre-Test report** — one sheet named after the training: serial, name, KGID,
+  e-mail, training, status, answered count, total questions, **Q1…Q10** (the
+  chosen option text), start and submission time. Every student who opened the
+  paper is exported even while the search box is showing an empty list.
+* **Post-Test report** — three sheets: `ಅಂತ್ಯ ಪರೀಕ್ಷೆ` (one row per paper: status,
+  correct/wrong, total questions, marks, percentage, result, submitted),
+  `ಪ್ರಶ್ನೆ ವಿಶ್ಲೇಷಣೆ` (one row per option: question, option, students, percentage,
+  correct flag) and `ಉತ್ತರಗಳು` (one column per question with the chosen option,
+  marked ✔ or ✘).
+
+Every sheet keeps a bold, frozen, navy heading row, an autofilter, column widths
+and `inlineStr` cells, so Kannada survives the round trip and the file opens in
+Excel, LibreOffice and Google Sheets. `tests/verify_admin_xlsx.py` opens both
+workbooks with openpyxl and checks the sheets, headings and rows.
+
+### Feedback
+
+Four cards (students who submitted, question count, total answers, share of
+*ಅತ್ಯುತ್ತಮ / ಅತಿ ಉತ್ತಮ*), an SVG donut of the real answer distribution with a
+legend that shows counts and percentages (no hard-coded slices), a per-question
+breakdown for ಭಾಗ-1 (rating bars) and ಭಾಗ-2 (option bars, with the *“percentages
+may add up to more than 100%”* note on multiple-choice questions, and the written
+answers listed with the student's name), and the list of every student who
+submitted feedback — with both answer counts, the date and two buttons:
+`ಪ್ರತಿಕ್ರಿಯೆ` (just the feedback) and `ಪೂರ್ಣ ವಿವರ` (the whole submission).
+Students who did not submit feedback are never listed.
+
+### Security
+
+* Reading is unchanged: every table is protected by RLS, and the admin sees all
+  rows only because `public.is_admin()` is true for that account.
+* The **answer key** stays in `private.training_answer_keys`, which the browser
+  role cannot read at all (`permission denied` — asserted in `tests/dbtest.py`).
+  The question-level analysis and the ✔/✘ in a student's paper come from
+  `public.admin_post_test_analysis(p_training_id)`
+  (`supabase/migrations/20261210120000_admin_analytics.sql`): `security definer`,
+  an explicit `is_admin()` check, `execute` revoked from `public`/`anon` and
+  granted to `authenticated` only. A participant who calls it gets `42501
+  not-admin` and no data; the key cannot be reached straight from a query.
+* The RPC only reads. It writes nothing, so there is nothing to roll back, and
+  the migration is a plain `create or replace` that can be re-run.
+
 ## Certificate approval — ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ
 
 A passing participant no longer receives a certificate. They receive a *request*:
@@ -494,8 +603,11 @@ A passing participant no longer receives a certificate. They receive a *request*
    A rejection shows the reason verbatim; if the office has allowed it, the
    participant may ask again (the same row is reopened, `request_count` + 1).
 2. **Principal.** Admin → `ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ` lists the requests
-   (counts for pending / approved / rejected, search by name, e-mail or KGID,
-   status filter). `ಪರಿಶೀಲಿಸಿ` opens the review panel with the participant, the
+   (counts for total / pending / approved / rejected, search by name, e-mail or
+   KGID, status filter). Below the pending list the same section carries
+   **ಪ್ರಮಾಣಪತ್ರ ಪಟ್ಟಿ** — every request with its request date, decision date,
+   status and certificate serial, its own pending/approved/rejected filter, and a
+   button that opens an approved record. `ಪರಿಶೀಲಿಸಿ` opens the review panel with the participant, the
    training, the marks and the request date; the decision is
    `ಅನುಮೋದಿಸಿ` or `ತಿರಸ್ಕರಿಸಿ (ಕಾರಣ ಸಹಿತ)` with an optional reason. The admin
    dashboard also announces pending requests with a link to the section.

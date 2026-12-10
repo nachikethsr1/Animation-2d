@@ -1154,7 +1154,33 @@ textarea.q-big{min-height:200px;line-height:1.9;}
 .cert-gate .req-status{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0 14px;}
 .cert-gate .cert-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:16px 0 6px;}
 .cert-gate .cert-en{color:var(--muted);font-size:13px;margin:2px 0 0;}
-.cert-gate .cert-reason{margin:10px auto 0;max-width:56ch;text-align:left;}
+.cert-gate .cert-reason{margin:10px auto 0;max-width:56ch;text-align:left;}/* ---- admin dashboard: six-section navigation, charts, analysis ---- */
+.nav-item .nav-txt{flex:1;min-width:0;text-align:left;}
+.nav-item .nav-num{font-size:10.5px;font-weight:700;color:var(--grey);opacity:.7;}
+.adm-head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px;}
+.adm-tools{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;}
+.adm-tools label{display:block;font-size:12px;font-weight:600;color:var(--grey);margin-bottom:5px;}
+.adm-tools select{min-width:210px;}
+.adm-chart-card{display:flex;gap:24px;flex-wrap:wrap;align-items:center;}
+.adm-donut{flex:0 0 auto;}
+.adm-legend{flex:1;min-width:220px;}
+.adm-legend-row{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:13px;}
+.adm-dot{width:11px;height:11px;border-radius:3px;flex:0 0 auto;}
+.adm-legend-row .lg-n{margin-left:auto;font-weight:700;color:var(--navy);}
+.adm-legend-row .lg-p{width:52px;text-align:right;color:var(--grey);}
+.adm-bar{margin:9px 0;}
+.adm-bar-top{display:flex;justify-content:space-between;gap:12px;font-size:13px;margin-bottom:4px;}
+.adm-bar-track{height:9px;background:var(--lightblue);border-radius:6px;overflow:hidden;}
+.adm-bar-fill{height:100%;border-radius:6px;background:var(--darkblue);}
+.adm-q{padding:14px 0;border-bottom:1px solid var(--line-soft);}
+.adm-q:last-child{border-bottom:0;}
+.adm-q-h{font-weight:700;color:var(--navy);font-size:13.5px;line-height:1.75;}
+.adm-q-meta{font-size:12px;color:var(--grey);margin-top:4px;line-height:1.8;}
+.adm-ok{color:var(--green);font-weight:700;}
+.adm-no{color:var(--red);font-weight:700;}
+.adm-table-note{font-size:12px;color:var(--grey);margin:12px 2px 0;line-height:1.8;}
+.adm-empty{padding:24px 10px;text-align:center;color:var(--grey);font-size:13px;line-height:1.8;}
+@media(max-width:640px){ .adm-donut svg{width:148px;height:148px;} .adm-tools select{min-width:0;width:100%;} }
 </style>
 <!-- supabase-js v2.45.4, vendored next to this page (110 KB, unmodified npm
      build: dist/umd/supabase.js). It is loaded WITHOUT defer/async so
@@ -1332,6 +1358,9 @@ const ICON = {
   eye:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   eyeOff:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>',
   print:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>',
+  clipboard:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 6h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2"/><path d="M8 12h8M8 16h5"/></svg>',
+  pie:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.2 12A9.2 9.2 0 1 1 12 2.8V12z"/><path d="M14.5 2.9A9.2 9.2 0 0 1 21.1 9.5h-6.6z"/></svg>',
+  design:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.3 4.9 5.2.7-3.8 3.7.9 5.3L12 15l-4.6 2.6.9-5.3L4.5 8.6l5.2-.7z"/><path d="M5 21h14"/></svg>',
   warn:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>'
 };
 
@@ -1361,12 +1390,15 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-08 · pre-test submits straight from page 2';
+const APP_BUILD = '2026-12-10 · admin dashboard: six sections in workflow order';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
    collected before this update. */
-const PART1_RATINGS = ['ಅತ್ಯುತ್ತಮ', 'ಉತ್ತಮ', 'ಸಾಧಾರಣ', 'ಅತೃಪ್ತಿಕರ'];
+const PART1_RATINGS = ['ಅತ್ಯುತ್ತಮ', 'ಅತಿ ಉತ್ತಮ', 'ಉತ್ತಮ', 'ಸಾಧಾರಣ'];
+/* The earlier form offered a negative option (ಅತೃಪ್ತಿಕರ). It is gone from the
+   form, but answers already stored with it are historical records: they keep
+   their own label on every admin screen and are never rewritten. */
 /* Some submissions were saved while the form briefly offered the English
    wording. They are mapped back on display, so no answer is lost and the
    administrator always reads the Kannada label. */
@@ -1926,7 +1958,7 @@ function resetAppData(){
   DataStore.loading = false;
   DataStore.error = '';
   state.route = 'dashboard';
-  state.adminSection = 'overview';
+  state.adminSection = 'registrations';
   state.trainingId = null;
   state.stage = 1;
   state.draft = null;
@@ -1939,7 +1971,7 @@ function resetAppData(){
    ============================================================ */
 const state = {
   route:'dashboard',        /* dashboard | workflow | admin */
-  adminSection:'overview',
+  adminSection:'registrations',
   trainingId:null,
   stage:1,
   draft:null,
@@ -2582,6 +2614,1283 @@ function reloadPortalData(){
 DataStore.reload = reloadPortalData;
 
 /* ============================================================
+   ADMIN DASHBOARD — the six sections, in the order the institute works
+   ------------------------------------------------------------
+   1 ನೋಂದಣಿ · 2 ಪೂರ್ವ ಪರೀಕ್ಷೆ · 3 ಅಂತ್ಯ ಪರೀಕ್ಷೆ · 4 ಪ್ರತಿಕ್ರಿಯೆ ·
+   5 ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ · 6 ಪ್ರಮಾಣಪತ್ರ ವಿನ್ಯಾಸ
+
+   Everything below reads the rows already loaded from Supabase
+   (registrations, pre_test_attempts, submissions, certificate_requests,
+   certificates, profiles). No new tables and no duplicate records: the
+   pre-test paper is the one in participant_registrations.pre_assessment,
+   the post-test is public.submissions, the feedback rides with the
+   submission it was given with.
+
+   The one thing the browser cannot read is the answer key
+   (private.training_answer_keys). The post-test analysis therefore goes
+   through public.admin_post_test_analysis(), a security definer RPC that
+   raises 42501 for anybody who is not an administrator.
+   ============================================================ */
+const ADMIN_SECTIONS = [
+  { k:'registrations', label:'ನೋಂದಣಿ',                icon:ICON.users },
+  { k:'pretest',       label:'ಪೂರ್ವ ಪರೀಕ್ಷೆ',           icon:ICON.clipboard },
+  { k:'posttest',      label:'ಅಂತ್ಯ ಪರೀಕ್ಷೆ',           icon:ICON.results },
+  { k:'feedback',      label:'ಪ್ರತಿಕ್ರಿಯೆ',             icon:ICON.pie },
+  { k:'certapprovals', label:'ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ',    icon:ICON.cert },
+  { k:'certdesigner',  label:'ಪ್ರಮಾಣಪತ್ರ ವಿನ್ಯಾಸ',      icon:ICON.design }
+];
+const ADMIN_TOOLS = [
+  { k:'overview',    label:'ಸಾರಾಂಶ',              icon:ICON.dashboard },
+  { k:'trainings',   label:'ತರಬೇತಿ ನಿರ್ವಹಣೆ',      icon:ICON.book },
+  { k:'results',     label:'ಫಲಿತಾಂಶಗಳು',          icon:ICON.results },
+  { k:'certificates',label:'ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆ',     icon:ICON.cert },
+  { k:'accounts',    label:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು',   icon:ICON.users },
+  { k:'backup',      label:'ಡೇಟಾ ಬ್ಯಾಕಪ್',        icon:ICON.settings },
+  { k:'settings',    label:'ಸಂಯೋಜನೆಗಳು',          icon:ICON.settings }
+];
+
+const ADM = {
+  training: '',                 /* '' = every training */
+  preQuery: '', preFilter: 'attended',
+  postQuery: '', postFilter: 'all',
+  fbTraining: '', fbQuery: '',
+  certListFilter: 'all', certListQuery: '',
+  analysis: null, analysisFor: '', analysisBusy: false, analysisError: ''
+};
+
+/* ------------------------------------------------------------
+   shared helpers
+   ------------------------------------------------------------ */
+function admTrainings(){
+  return (DB.trainings || []).filter(function(t){ return !t.archived; });
+}
+function admTrainingId(){
+  if(ADM.training && getTraining(ADM.training)) return ADM.training;
+  const list = admTrainings();
+  return list.length === 1 ? list[0].id : '';
+}
+function admTrainingTitle(id){
+  const t = getTraining(id || admTrainingId());
+  return t ? t.title : 'ಎಲ್ಲಾ ತರಬೇತಿಗಳು';
+}
+function admTrainingSelect(idName, selected, withAll){
+  const opts = (withAll ? '<option value="">ಎಲ್ಲಾ ತರಬೇತಿಗಳು</option>' : '') +
+    admTrainings().map(function(t){
+      return '<option value="' + esc(t.id) + '"' + (String(selected) === String(t.id) ? ' selected' : '') + '>' +
+        esc(t.title || t.id) + '</option>';
+    }).join('');
+  return '<select id="' + idName + '">' + opts + '</select>';
+}
+function admCard(label, value, hint, tone){
+  return '<div class="stat' + (tone ? ' ' + tone : '') + '">' +
+    '<div class="st-label">' + esc(label) + '</div>' +
+    '<div class="st-value">' + esc(value == null ? '0' : String(value)) + '</div>' +
+    (hint ? '<div class="st-hint">' + esc(hint) + '</div>' : '') +
+  '</div>';
+}
+function admGrid(cards){
+  return '<div class="stat-grid">' + cards.join('') + '</div>';
+}
+function admHead(title, sub, tools){
+  return '<div class="adm-head"><div class="page-head" style="margin-bottom:0;">' +
+      '<h2>' + esc(title) + '</h2><div class="ph-sub">' + esc(sub) + '</div>' +
+    '</div>' +
+    (tools ? '<div class="adm-tools">' + tools + '</div>' : '') +
+  '</div>';
+}
+function admEmpty(text){
+  return '<div class="adm-empty">' + esc(text) + '</div>';
+}
+
+/* every person the institute knows about for one training, built from the
+   registration row, the pre-test state row and the submitted paper — one
+   entry per person per training, never a duplicate */
+function admRoster(trainingId){
+  const want = trainingId ? String(trainingId) : '';
+  const map = {};
+  function slot(uid, tid){
+    const k = String(uid) + '|' + String(tid);
+    if(!map[k]) map[k] = { userId: uid, trainingId: tid, reg: null, attempt: null, sub: null,
+                           name: '', kgid: '', email: '', registered: false };
+    return map[k];
+  }
+  ((DB.registrations) || []).forEach(function(r){
+    if(want && String(r.trainingId) !== want) return;
+    const row = slot(r.userId, r.trainingId);
+    row.reg = r;
+    row.registered = true;
+    row.name = row.name || r.participantName || '';
+    row.kgid = row.kgid || r.kgid || '';
+    row.email = row.email || r.accountEmail || r.personalEmail || '';
+  });
+  ((DB.preTests) || []).forEach(function(a){
+    if(want && String(a.trainingId) !== want) return;
+    const row = slot(a.userId, a.trainingId);
+    row.attempt = a;
+    row.name = row.name || a.studentName || '';
+    row.email = row.email || a.accountEmail || '';
+  });
+  ((DB.submissions) || []).forEach(function(s){
+    if(want && String(s.trainingId) !== want) return;
+    const row = slot(s.userId, s.trainingId);
+    row.sub = s;
+    row.name = row.name || s.details.name || s.userName || '';
+    row.kgid = row.kgid || s.details.kgid || '';
+    row.email = row.email || s.details.email || '';
+  });
+  return Object.keys(map).map(function(k){
+    const row = map[k];
+    const p = (DB.users || []).filter(function(u){ return String(u.id) === String(row.userId); })[0];
+    if(p){
+      row.name = row.name || p.name || '';
+      row.kgid = row.kgid || p.kgid || '';
+      row.email = row.email || p.email || '';
+    }
+    return row;
+  }).sort(function(a, b){
+    return String(a.name || '').localeCompare(String(b.name || ''));
+  });
+}
+function admMatches(query, row){
+  const q = str(query).trim().toLowerCase();
+  if(!q) return true;
+  const hay = [row.name, row.kgid, row.email, row.reg && row.reg.mobile, row.reg && row.reg.department]
+    .join(' ').toLowerCase();
+  return hay.indexOf(q) !== -1;
+}
+function admPreAnswered(row){
+  const list = (row.reg && row.reg.preAssessment) || [];
+  return list.filter(function(a){ return a && (a.optionText || a.answer || a.optionId !== undefined); }).length;
+}
+function admPreStatus(row){
+  if(!row.attempt) return 'not_started';
+  return row.attempt.status === 'completed' ? 'completed' : 'in_progress';
+}
+function admStatusBadge(status){
+  if(status === 'completed') return '<span class="badge green">ಪೂರ್ಣಗೊಂಡಿದೆ</span>';
+  if(status === 'in_progress') return '<span class="badge gold">ಅಪೂರ್ಣ</span>';
+  return '<span class="badge grey">ಪ್ರಾರಂಭಿಸಿಲ್ಲ</span>';
+}
+
+/* ------------------------------------------------------------
+   charts — small inline SVG so they print, scale and never need a CDN
+   ------------------------------------------------------------ */
+const ADM_PIE_COLORS = ['#21845B', '#2E6E8E', '#C5A46D', '#8A8F98', '#C24141', '#6B5B95'];
+function admDonut(segments, size){
+  const px = size || 168;
+  const total = segments.reduce(function(n, s){ return n + (Number(s.value) || 0); }, 0);
+  const r = 56, circ = 2 * Math.PI * r;
+  let at = 0;
+  const arcs = segments.filter(function(s){ return Number(s.value) > 0; }).map(function(s){
+    const frac = total ? (Number(s.value) / total) : 0;
+    const el = '<circle cx="80" cy="80" r="' + r + '" fill="none" stroke="' + s.color + '" stroke-width="24"' +
+      ' stroke-dasharray="' + (frac * circ) + ' ' + (circ - frac * circ) + '"' +
+      ' stroke-dashoffset="' + (-at * circ) + '" transform="rotate(-90 80 80)"></circle>';
+    at += frac;
+    return el;
+  }).join('');
+  const legend = segments.map(function(s, i){
+    const pct = total ? Math.round((Number(s.value) || 0) * 100 / total) : 0;
+    return '<div class="adm-legend-row">' +
+      '<span class="adm-dot" style="background:' + s.color + '"></span>' +
+      '<span>' + esc(s.label) + '</span>' +
+      '<span class="lg-n">' + (Number(s.value) || 0) + '</span>' +
+      '<span class="lg-p">' + pct + '%</span>' +
+    '</div>';
+  }).join('');
+  const centre = '<text x="80" y="76" text-anchor="middle" font-size="22" font-weight="700" fill="#14243A">' + total + '</text>' +
+    '<text x="80" y="94" text-anchor="middle" font-size="10" fill="#64748B">ಒಟ್ಟು ಉತ್ತರಗಳು</text>';
+  return '<div class="adm-chart-card">' +
+      '<div class="adm-donut"><svg width="' + px + '" height="' + px + '" viewBox="0 0 160 160" role="img" aria-label="satisfaction chart">' +
+        '<circle cx="80" cy="80" r="' + r + '" fill="none" stroke="#EAF0F7" stroke-width="24"></circle>' +
+        (arcs || '') + centre +
+      '</svg></div>' +
+      '<div class="adm-legend">' + (legend || admEmpty('ಇನ್ನೂ ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆ ಇಲ್ಲ')) + '</div>' +
+    '</div>';
+}
+function admBar(label, n, total, color){
+  const count = Number(n) || 0;
+  const pct = total ? Math.round(count * 100 / total) : 0;
+  return '<div class="adm-bar">' +
+    '<div class="adm-bar-top"><span>' + esc(label) + '</span><span><b>' + count + '</b> · ' + pct + '%</span></div>' +
+    '<div class="adm-bar-track"><div class="adm-bar-fill" style="width:' + pct + '%;background:' + (color || 'var(--darkblue)') + '"></div></div>' +
+  '</div>';
+}
+
+/* ------------------------------------------------------------
+   1. REGISTRATION
+   ------------------------------------------------------------ */
+function admPendingCertBanner(){
+  const pending = (DB.certRequests || []).filter(function(r){ return r.status === 'pending'; }).length;
+  if(!pending) return '';
+  return '<div class="card" style="margin-bottom:16px;border-color:#E7D9B4;background:#FCF8EC;">' +
+      '<div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;">' +
+        '<div style="flex:1;min-width:220px;">' +
+          '<div class="strong" style="color:var(--navy);">ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ ಬಾಕಿ — ' + pending + '</div>' +
+          '<div class="small muted">' + pending + ' ಕೋರಿಕೆ(ಗಳು) ಪ್ರಾಂಶುಪಾಲರ ನಿರ್ಧಾರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿವೆ.</div>' +
+        '</div>' +
+        '<button class="btn btn-primary btn-sm" data-action="admin-nav" data-to="certapprovals">ಪರಿಶೀಲಿಸಿ</button>' +
+      '</div>' +
+    '</div>';
+}
+function adminRegistrations(){
+  if(DB.registrationsAvailable === false){
+    return '<div class="card"><h2>ನೋಂದಣಿ</h2>' +
+      '<div class="form-msg error show" style="margin-top:12px;">ನೋಂದಣಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127140000_participant_registration.sql ಅನ್ನು ಚಾಲನೆ ಮಾಡಿ, ನಂತರ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.</div>' +
+      '<p class="muted small" style="margin-top:10px;">ಉಳಿದ ಪೋರ್ಟಲ್ (ತರಬೇತಿ, ಫಲಿತಾಂಶ, ಪ್ರಮಾಣಪತ್ರ, ಹಿಮ್ಮಾಹಿತಿ) ಯಥಾವತ್ತಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ.</p></div>';
+  }
+  const all = regAllRows();
+  const filtered = regFilteredRows();
+  const counts = {};
+  all.forEach(function(r){ counts[r.trainingId] = (counts[r.trainingId] || 0) + 1; });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayCount = all.filter(function(r){ return String(r.submittedAt).slice(0, 10) === todayIso; }).length;
+  const selectedCount = REG_STATE.adminTraining ? (counts[REG_STATE.adminTraining] || 0) : all.length;
+
+  const cards = admGrid([
+    admCard('ಒಟ್ಟು ನೋಂದಣಿಗಳು', all.length, 'ಎಲ್ಲಾ ತರಬೇತಿಗಳು', 'navy'),
+    admCard(REG_STATE.adminTraining ? 'ಆಯ್ದ ತರಬೇತಿಯ ನೋಂದಣಿ' : 'ತರಬೇತಿಗಳು', REG_STATE.adminTraining ? selectedCount : Object.keys(counts).length,
+      REG_STATE.adminTraining ? admTrainingTitle(REG_STATE.adminTraining) : 'ನೋಂದಣಿ ಇರುವ ತರಬೇತಿಗಳು', 'gold'),
+    admCard('ಇಂದಿನ ನೋಂದಣಿ', todayCount, 'ಇಂದು ಸಲ್ಲಿಸಿದವು', 'green'),
+    admCard('ತೋರಿಸುತ್ತಿರುವುದು', filtered.length, 'ಹುಡುಕಾಟ / ಫಿಲ್ಟರ್ ಅನ್ವಯ')
+  ]);
+
+  const trainingOpts = admTrainings().map(function(t){
+    const n = counts[t.id] || 0;
+    return '<option value="' + esc(t.id) + '"' + (REG_STATE.adminTraining === t.id ? ' selected' : '') + '>' +
+      esc(t.title || t.id) + ' (' + n + ')</option>';
+  }).join('');
+
+  const filters = '<div class="reg-filter">' +
+    '<div class="rf"><label class="rg-label" for="regAdminQuery">ಹೆಸರು / ಕೆ.ಜಿ.ಐ.ಡಿ / ಇ-ಮೇಲ್ / ಮೊಬೈಲ್ ಹುಡುಕಿ</label>' +
+      '<input type="text" id="regAdminQuery" value="' + esc(REG_STATE.adminQuery) + '" placeholder="ಉದಾ: ರಮೇಶ್ ಅಥವಾ 1234567890"></div>' +
+    '<div class="rf"><label class="rg-label" for="regAdminTraining">ತರಬೇತಿ</label>' +
+      '<select id="regAdminTraining"><option value="">ಎಲ್ಲಾ ತರಬೇತಿಗಳು</option>' + trainingOpts + '</select></div>' +
+    '<div><button class="btn btn-primary" data-action="reg-export-xlsx">' + ICON.print +
+      ' <span id="regAdminExportLabel">Excel ಡೌನ್‌ಲೋಡ್ (' + filtered.length + ')</span></button></div>' +
+  '</div>';
+
+  const table = '<div class="table-wrap"><table class="data">' +
+    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇ-ಮೇಲ್</th><th>ಇಲಾಖೆ</th><th>ತರಬೇತಿ</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th>ಪೂರ್ವ ಪರೀಕ್ಷೆ</th><th></th></tr></thead>' +
+    '<tbody id="regAdminRows">' + regAdminRowsHtml() + '</tbody>' +
+  '</table></div>';
+
+  const perTraining = Object.keys(counts).length ? '<div class="card card-soft" style="margin-top:16px;">' +
+    '<div class="small muted" style="margin-bottom:8px;">ತರಬೇತಿ ಪ್ರಕಾರ ಎಣಿಕೆ</div>' +
+    Object.keys(counts).map(function(tid){
+      const t = getTraining(tid);
+      return '<div class="del-row"><span class="del-txt">' + esc(t ? t.title : tid) + '</span>' +
+        '<span class="badge blue">' + counts[tid] + '</span></div>';
+    }).join('') + '</div>' : '';
+
+  return admPendingCertBanner() +
+    admHead('ನೋಂದಣಿ', 'ಗೂಗಲ್ ಖಾತೆಯಿಂದ ನೋಂದಣಿ ಮಾಡಿದ ಶಿಕ್ಷಣಾರ್ಥಿಗಳು — ಹುಡುಕಿ, ತೆರೆಯಿರಿ, Excel ಗೆ ರಫ್ತು ಮಾಡಿ') +
+    cards +
+    '<div class="card">' +
+      filters + table + perTraining + pendingPreTestsCard() +
+    '</div>';
+}
+function regAdminRowsHtml(){
+  const rows = regFilteredRows();
+  if(!rows.length){
+    return '<tr><td colspan="9"><div class="table-empty">ಇನ್ನೂ ಯಾವುದೇ ನೋಂದಣಿ ದಾಖಲಾಗಿಲ್ಲ.</div></td></tr>';
+  }
+  return rows.map(function(r, i){
+    return '<tr>' +
+      '<td>' + (i + 1) + '</td>' +
+      '<td class="td-name">' + esc(r.participantName || '—') + '</td>' +
+      '<td>' + esc(r.kgid || '—') + '</td>' +
+      '<td>' + esc(r.accountEmail || r.personalEmail || '—') + '</td>' +
+      '<td>' + esc(r.department || '—') + '</td>' +
+      '<td>' + esc(r.trainingTitle || r.trainingId) + '</td>' +
+      '<td>' + esc(regDateTimeText(r.submittedAt) || '—') + '</td>' +
+      '<td>' + preTestBadge(preTestStateFor({ id:r.userId }, r.trainingId)) + '</td>' +
+      '<td><button class="btn btn-ghost btn-sm" data-action="reg-view" data-id="' + esc(r.id) + '">' + ICON.eye + ' ವೀಕ್ಷಿಸಿ</button></td>' +
+    '</tr>';
+  }).join('');
+}
+
+/* ------------------------------------------------------------
+   2. PRE-TEST — the paper before the training
+   ------------------------------------------------------------ */
+function admPreRows(roster){
+  const q = ADM.preQuery, f = ADM.preFilter;
+  return roster.filter(function(r){
+    const status = admPreStatus(r);
+    if(f === 'attended' && status === 'not_started') return false;
+    if(f !== 'all' && f !== 'attended' && status !== f) return false;
+    return admMatches(q, r);
+  });
+}
+function admPreRowsHtml(roster){
+  const rows = admPreRows(roster);
+  if(!rows.length){
+    return '<tr><td colspan="9"><div class="table-empty">ಈ ಆಯ್ಕೆಗೆ ಯಾವುದೇ ಶಿಕ್ಷಣಾರ್ಥಿ ಇಲ್ಲ.</div></td></tr>';
+  }
+  return rows.map(function(r, i){
+    const answered = admPreAnswered(r);
+    return '<tr>' +
+      '<td>' + (i + 1) + '</td>' +
+      '<td class="td-name">' + esc(r.name || '—') + '</td>' +
+      '<td>' + esc(r.kgid || '—') + '</td>' +
+      '<td>' + esc(r.email || '—') + '</td>' +
+      '<td>' + admStatusBadge(admPreStatus(r)) + '</td>' +
+      '<td>' + answered + ' / ' + PRE_TEST_QUESTIONS.length + '</td>' +
+      '<td>' + esc(r.attempt && r.attempt.startedAt ? regDateTimeText(r.attempt.startedAt) : '—') + '</td>' +
+      '<td>' + esc(r.attempt && r.attempt.completedAt ? regDateTimeText(r.attempt.completedAt) : '—') + '</td>' +
+      '<td><button class="btn btn-ghost btn-sm" data-action="adm-pre-view" data-user="' + esc(r.userId) +
+        '" data-training="' + esc(r.trainingId) + '">' + ICON.eye + ' ವಿವರ</button></td>' +
+    '</tr>';
+  }).join('');
+}
+function admPrePaint(){
+  const host = document.getElementById('admPreRows');
+  if(!host) return;
+  const roster = admRoster(admTrainingId());
+  host.innerHTML = admPreRowsHtml(roster);
+  const n = document.getElementById('admPreCount');
+  if(n) n.textContent = String(admPreRows(roster).length);
+}
+function admPreTestSection(){
+  if(DB.preTestsAvailable === false){
+    return '<div class="card"><h2>ಪೂರ್ವ ಪರೀಕ್ಷೆ</h2>' +
+      '<div class="form-msg error show" style="margin-top:12px;">ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಸ್ಥಿತಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127160000_pre_test_state.sql ಅನ್ನು ಚಾಲನೆ ಮಾಡಿ, ನಂತರ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.</div></div>';
+  }
+  const tid = admTrainingId();
+  const roster = admRoster(tid);
+  const registered = roster.filter(function(r){ return r.registered; });
+  const attended = roster.filter(function(r){ return !!r.attempt; });
+  const completed = roster.filter(function(r){ return r.attempt && r.attempt.status === 'completed'; });
+  const notAttempted = registered.filter(function(r){ return !r.attempt; });
+
+  const tools = '<div><label class="rg-label" for="admTraining">ತರಬೇತಿ</label>' + admTrainingSelect('admTraining', tid, true) + '</div>' +
+    '<div><button class="btn btn-primary" data-action="adm-export-pre">' + ICON.print + ' ಪೂರ್ವ ಪರೀಕ್ಷೆ Excel ವರದಿ</button></div>';
+
+  const cards = admGrid([
+    admCard('ನೋಂದಣಿ ಆದವರು', registered.length, 'ಒಟ್ಟು ನೋಂದಾಯಿತ ಶಿಕ್ಷಣಾರ್ಥಿಗಳು', 'navy'),
+    admCard('ಪರೀಕ್ಷೆಗೆ ಬಂದವರು', attended.length, 'ಆರಂಭಿಸಿದ / ಪೂರ್ಣಗೊಳಿಸಿದ', 'gold'),
+    admCard('ಪೂರ್ಣಗೊಳಿಸಿದವರು', completed.length, 'ಉತ್ತರಗಳು ಸಲ್ಲಿಕೆಯಾಗಿವೆ', 'green'),
+    admCard('ಬಾಕಿ ಇರುವವರು', notAttempted.length, 'ಇನ್ನೂ ಪ್ರಾರಂಭಿಸಿಲ್ಲ')
+  ]);
+
+  const filters = '<div class="reg-filter">' +
+    '<div class="rf"><label class="rg-label" for="admPreQuery">ಹೆಸರು / ಕೆ.ಜಿ.ಐ.ಡಿ / ಇ-ಮೇಲ್ ಹುಡುಕಿ</label>' +
+      '<input type="text" id="admPreQuery" value="' + esc(ADM.preQuery) + '" placeholder="ಹುಡುಕಿ..."></div>' +
+    '<div class="rf"><label class="rg-label" for="admPreFilter">ಸ್ಥಿತಿ</label><select id="admPreFilter">' +
+      [['attended', 'ಪರೀಕ್ಷೆಗೆ ಬಂದವರು'], ['completed', 'ಪೂರ್ಣಗೊಂಡಿದೆ'], ['in_progress', 'ಅಪೂರ್ಣ'],
+       ['not_started', 'ಪ್ರಾರಂಭಿಸಿಲ್ಲ'], ['all', 'ಎಲ್ಲರೂ']].map(function(o){
+        return '<option value="' + o[0] + '"' + (ADM.preFilter === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></div>' +
+    '<div class="small muted" style="flex:1 1 200px;">ತೋರಿಸುತ್ತಿರುವುದು <b id="admPreCount">' + admPreRows(roster).length + '</b></div>' +
+  '</div>';
+
+  const table = '<div class="table-wrap"><table class="data">' +
+    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇ-ಮೇಲ್</th><th>ಸ್ಥಿತಿ</th>' +
+      '<th>ಉತ್ತರಿಸಿದ ಪ್ರಶ್ನೆಗಳು</th><th>ಪ್ರಾರಂಭ</th><th>ಪೂರ್ಣಗೊಂಡ ದಿನಾಂಕ</th><th></th></tr></thead>' +
+    '<tbody id="admPreRows">' + admPreRowsHtml(roster) + '</tbody>' +
+  '</table></div>';
+
+  return admHead('ಪೂರ್ವ ಪರೀಕ್ಷೆ', 'ತರಬೇತಿಗೆ ಮೊದಲು ಬರೆದ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ — ಯಾರು ಬಂದರು, ಯಾರು ಬಾಕಿ ಇದ್ದಾರೆ', tools) +
+    cards +
+    '<div class="card">' + filters + table +
+      '<div class="adm-table-note">ಪೂರ್ವ ಪರೀಕ್ಷೆಗೆ ಅಂಕ ನೀಡುವುದಿಲ್ಲ ಮತ್ತು ಉತ್ತರ ಕೀ ಇಲ್ಲ — ಇದು ತರಬೇತಿಗೆ ಮೊದಲಿನ ಜ್ಞಾನದ ಸ್ಥಿತಿಯನ್ನು ದಾಖಲಿಸುತ್ತದೆ. ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿದ ಸಂಖ್ಯೆಯನ್ನು ಮಾತ್ರ ಇಲ್ಲಿ ತೋರಿಸಲಾಗಿದೆ.</div>' +
+    '</div>';
+}
+
+function admPreTestView(userId, trainingId){
+  const row = admRoster(trainingId).filter(function(r){
+    return String(r.userId) === String(userId) && String(r.trainingId) === String(trainingId);
+  })[0];
+  if(!row){ toast('ದಾಖಲೆ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); return; }
+  const t = getTraining(trainingId);
+  const reg = row.reg;
+  const info = [
+    ['ಹೆಸರು', row.name],
+    ['ಕೆ.ಜಿ.ಐ.ಡಿ', row.kgid],
+    ['ಇ-ಮೇಲ್', row.email],
+    ['ಹುದ್ದೆ', (reg && reg.designation) || '—'],
+    ['ಇಲಾಖೆ', (reg && reg.department) || '—'],
+    ['ತರಬೇತಿ', t ? t.title : trainingId],
+    ['ನೋಂದಣಿ ದಿನಾಂಕ', reg ? regDateTimeText(reg.submittedAt) : '—'],
+    ['ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಸ್ಥಿತಿ', preTestLabel(admPreStatus(row))]
+  ];
+  const infoGrid = '<div class="rv-grid">' + info.map(function(kv){
+    return '<div class="rv-row"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1] || '—') + '</span></div>';
+  }).join('') + '</div>';
+
+  const answered = (reg && reg.preAssessment) || [];
+  const questions = PRE_TEST_QUESTIONS.map(function(q, i){
+    const hit = answered.filter(function(a){ return a && (a.qid === q.id || a.questionId === q.id); })[0] ||
+                answered[i] || null;
+    const text = hit ? (hit.optionText || hit.option_text || hit.answer || '') : '';
+    return '<div class="rv-q"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) +
+      '<div class="' + (text ? 'a' : '') + '">' + esc(text || 'ಉತ್ತರಿಸಿಲ್ಲ') + '</div></div>';
+  }).join('');
+
+  const timing = [
+    ['ಪ್ರಾರಂಭಿಸಿದ ದಿನಾಂಕ', row.attempt && row.attempt.startedAt ? regDateTimeText(row.attempt.startedAt) : '—'],
+    ['ಪೂರ್ಣಗೊಂಡ ದಿನಾಂಕ', row.attempt && row.attempt.completedAt ? regDateTimeText(row.attempt.completedAt) : '—'],
+    ['ಉತ್ತರಿಸಿದ ಪ್ರಶ್ನೆಗಳು', admPreAnswered(row) + ' / ' + PRE_TEST_QUESTIONS.length]
+  ];
+
+  openModal(
+    '<div class="card-head" style="margin-bottom:12px;">' +
+      '<div><h3 style="margin-bottom:4px;">' + esc(row.name || '—') + '</h3>' +
+        '<div class="small muted">ಪೂರ್ವ ಪರೀಕ್ಷೆ · ' + esc(t ? t.title : trainingId) + '</div></div>' +
+      admStatusBadge(admPreStatus(row)) +
+    '</div>' +
+    '<h4 style="color:var(--navy);margin:6px 0 4px;">ಶಿಕ್ಷಣಾರ್ಥಿಯ ಮಾಹಿತಿ</h4>' + infoGrid +
+    '<h4 style="color:var(--navy);margin:16px 0 4px;">ಪರೀಕ್ಷೆಯ ವಿವರ</h4>' +
+    '<div class="rv-grid">' + timing.map(function(kv){
+      return '<div class="rv-row"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1]) + '</span></div>';
+    }).join('') + '</div>' +
+    '<h4 style="color:var(--navy);margin:16px 0 4px;">ಒಳಪಟ್ಟ ಪ್ರಶ್ನೆಗಳು ಮತ್ತು ಆಯ್ಕೆ ಮಾಡಿದ ಉತ್ತರಗಳು</h4>' +
+    '<div class="card-soft" style="font-size:13.5px;line-height:1.9;">' + questions + '</div>' +
+    '<div class="form-msg show" style="margin-top:12px;background:#F7F5EF;border-color:#E3E0D6;">ಪೂರ್ವ ಪರೀಕ್ಷೆಗೆ ಅಂಕ ನೀಡುವುದಿಲ್ಲ — ಇದಕ್ಕೆ ಉತ್ತರ ಕೀ ಇಲ್ಲ. ಆಯ್ಕೆ ಮಾಡಿದ ಉತ್ತರಗಳನ್ನು ಮಾತ್ರ ಇಲ್ಲಿ ದಾಖಲಿಸಲಾಗಿದೆ.</div>' +
+    '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+    true
+  );
+}
+
+/* ------------------------------------------------------------
+   3. POST-TEST — the marked paper
+   ------------------------------------------------------------ */
+function admPostRows(roster){
+  const q = ADM.postQuery, f = ADM.postFilter;
+  return roster.filter(function(r){
+    const done = !!r.sub;
+    if(f === 'submitted' && !done) return false;
+    if(f === 'pending' && done) return false;
+    return admMatches(q, r);
+  });
+}
+function admPostRowsHtml(roster){
+  const rows = admPostRows(roster);
+  if(!rows.length){
+    return '<tr><td colspan="10"><div class="table-empty">ಈ ಆಯ್ಕೆಗೆ ಯಾವುದೇ ಶಿಕ್ಷಣಾರ್ಥಿ ಇಲ್ಲ.</div></td></tr>';
+  }
+  return rows.map(function(r, i){
+    const s = r.sub;
+    return '<tr>' +
+      '<td>' + (i + 1) + '</td>' +
+      '<td class="td-name">' + esc(r.name || '—') + '</td>' +
+      '<td>' + esc(r.kgid || '—') + '</td>' +
+      '<td>' + esc(r.email || '—') + '</td>' +
+      '<td>' + (s ? preTestBadge('completed') : '<span class="badge grey">ಸಲ್ಲಿಸಿಲ್ಲ</span>') + '</td>' +
+      '<td>' + (s ? s.result.correct + ' / ' + s.result.totalQuestions : '—') + '</td>' +
+      '<td>' + (s ? s.result.marks + ' / ' + s.result.total : '—') + '</td>' +
+      '<td>' + (s ? s.result.pct + '%' : '—') + '</td>' +
+      '<td>' + (s ? '<span class="badge ' + (s.result.passed ? 'green' : 'red') + '">' +
+        (s.result.passed ? 'ಉತ್ತೀರ್ಣ' : 'ಅನುತ್ತೀರ್ಣ') + '</span>' : '—') + '</td>' +
+      '<td>' + (s
+        ? '<button class="btn btn-ghost btn-sm" data-action="adm-post-view" data-id="' + esc(s.id) + '">' + ICON.eye + ' ವಿವರ</button>'
+        : '<span class="small muted">—</span>') + '</td>' +
+    '</tr>';
+  }).join('');
+}
+function admPostPaint(){
+  const host = document.getElementById('admPostRows');
+  if(!host) return;
+  const roster = admRoster(admTrainingId());
+  host.innerHTML = admPostRowsHtml(roster);
+  const n = document.getElementById('admPostCount');
+  if(n) n.textContent = String(admPostRows(roster).length);
+}
+function admPostTestSection(){
+  const tid = admTrainingId();
+  const roster = admRoster(tid);
+  const registered = roster.filter(function(r){ return r.registered; });
+  const subs = roster.filter(function(r){ return !!r.sub; });
+  const notAttended = registered.filter(function(r){ return !r.sub; });
+  const passed = subs.filter(function(r){ return r.sub.result.passed; });
+  const avg = subs.length
+    ? Math.round(subs.reduce(function(n, r){ return n + (Number(r.sub.result.pct) || 0); }, 0) / subs.length)
+    : 0;
+
+  const tools = '<div><label class="rg-label" for="admTraining">ತರಬೇತಿ</label>' + admTrainingSelect('admTraining', tid, true) + '</div>' +
+    '<div><button class="btn btn-primary" data-action="adm-export-post">' + ICON.print + ' ಅಂತ್ಯ ಪರೀಕ್ಷೆ Excel ವರದಿ</button></div>';
+
+  const cards = admGrid([
+    admCard('ನೋಂದಣಿ ಆದವರು', registered.length, 'ಒಟ್ಟು ನೋಂದಾಯಿತ ಶಿಕ್ಷಣಾರ್ಥಿಗಳು', 'navy'),
+    admCard('ಪರೀಕ್ಷೆ ಸಲ್ಲಿಸಿದವರು', subs.length, 'ಅಂತ್ಯ ಪರೀಕ್ಷೆಗೆ ಬಂದವರು', 'gold'),
+    admCard('ಉತ್ತೀರ್ಣರಾದವರು', passed.length, 'ಸರಾಸರಿ ಅಂಕ ' + avg + '%', 'green'),
+    admCard('ಬಾಕಿ ಇರುವವರು', notAttended.length, 'ಇನ್ನೂ ಸಲ್ಲಿಸಿಲ್ಲ')
+  ]);
+
+  const filters = '<div class="reg-filter">' +
+    '<div class="rf"><label class="rg-label" for="admPostQuery">ಹೆಸರು / ಕೆ.ಜಿ.ಐ.ಡಿ / ಇ-ಮೇಲ್ ಹುಡುಕಿ</label>' +
+      '<input type="text" id="admPostQuery" value="' + esc(ADM.postQuery) + '" placeholder="ಹುಡುಕಿ..."></div>' +
+    '<div class="rf"><label class="rg-label" for="admPostFilter">ಸ್ಥಿತಿ</label><select id="admPostFilter">' +
+      [['all', 'ಎಲ್ಲರೂ'], ['submitted', 'ಸಲ್ಲಿಸಿದವರು'], ['pending', 'ಸಲ್ಲಿಸದವರು']].map(function(o){
+        return '<option value="' + o[0] + '"' + (ADM.postFilter === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join('') + '</select></div>' +
+    '<div class="small muted" style="flex:1 1 200px;">ತೋರಿಸುತ್ತಿರುವುದು <b id="admPostCount">' + admPostRows(roster).length + '</b></div>' +
+  '</div>';
+
+  const table = '<div class="table-wrap"><table class="data">' +
+    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇ-ಮೇಲ್</th><th>ಸ್ಥಿತಿ</th>' +
+      '<th>ಸರಿ ಉತ್ತರಗಳು</th><th>ಅಂಕ</th><th>ಶೇಕಡಾವಾರು</th><th>ಫಲಿತಾಂಶ</th><th></th></tr></thead>' +
+    '<tbody id="admPostRows">' + admPostRowsHtml(roster) + '</tbody>' +
+  '</table></div>';
+
+  const analysis = '<div class="card" style="margin-top:16px;">' +
+    '<div class="card-head"><div><h3 style="margin:0;">ಪ್ರಶ್ನೆ ಮಟ್ಟದ ವಿಶ್ಲೇಷಣೆ</h3>' +
+      '<div class="small muted" style="margin-top:4px;">ಪ್ರತಿ ಪ್ರಶ್ನೆಗೆ ಯಾರು ಯಾವ ಆಯ್ಕೆ ಮಾಡಿದರು — ಉತ್ತರ ಕೀ ಸಹಿತ. ಇದು ಪ್ರಾಂಶುಪಾಲರಿಗೆ ಮಾತ್ರ ಕಾಣುತ್ತದೆ.</div></div>' +
+      '<button class="btn btn-ghost btn-sm" data-action="adm-analysis-refresh">↻ ಮರುಲೋಡ್ ಮಾಡಿ</button>' +
+    '</div>' +
+    '<div id="admAnalysis">' + (ADM.analysis && ADM.analysisFor === tid ? admAnalysisHtml(ADM.analysis) : admEmpty('ವಿಶ್ಲೇಷಣೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…')) + '</div>' +
+  '</div>';
+
+  return admHead('ಅಂತ್ಯ ಪರೀಕ್ಷೆ', 'ತರಬೇತಿಯ ನಂತರದ ಮೌಲ್ಯಮಾಪನ — ಅಂಕ, ಸರಿ ಉತ್ತರಗಳು ಮತ್ತು ಪ್ರಶ್ನೆ ಮಟ್ಟದ ವಿಶ್ಲೇಷಣೆ', tools) +
+    cards +
+    '<div class="card">' + filters + table + '</div>' +
+    analysis;
+}
+
+function admAnalysisHtml(data){
+  if(!data || !data.questions || !data.questions.length){
+    return admEmpty('ಈ ತರಬೇತಿಗೆ ಇನ್ನೂ ಪ್ರಶ್ನೆಗಳು ಅಥವಾ ಸಲ್ಲಿಕೆಗಳು ಇಲ್ಲ.');
+  }
+  const total = Number(data.submissions) || 0;
+  const body = data.questions.map(function(q, i){
+    const counts = q.counts || [];
+    const opts = (q.options || []).map(function(opt, oi){
+      const isCorrect = Number(q.correct) === oi;
+      return admBar((opt || ('ಆಯ್ಕೆ ' + (oi + 1))) + (isCorrect ? '  ✔ ಸರಿ ಉತ್ತರ' : ''),
+        counts[oi] || 0, total, isCorrect ? 'var(--green)' : '#B9C4D2');
+    }).join('');
+    return '<div class="adm-q">' +
+      '<div class="adm-q-h">' + (i + 1) + '. ' + esc(q.text || '') + '</div>' +
+      '<div class="adm-q-meta">ಉತ್ತರಿಸಿದವರು ' + (Number(q.answered) || 0) + ' / ' + total +
+        ' · ಸರಿ ಉತ್ತರಿಸಿದವರು <span class="adm-ok">' + (Number(q.correctCount) || 0) + '</span>' +
+        (q.correct === null || q.correct === undefined ? ' · <span class="adm-no">ಉತ್ತರ ಕೀ ಸಂರಚಿಸಿಲ್ಲ</span>' : '') +
+      '</div>' + opts +
+    '</div>';
+  }).join('');
+  return '<div class="small muted" style="margin-bottom:6px;">ಒಟ್ಟು ಸಲ್ಲಿಕೆಗಳು: ' + total + ' · ಪ್ರಶ್ನೆಗಳು: ' + data.questions.length + '</div>' + body;
+}
+function admAnalysisError(err){
+  const msg = String((err && (err.message || err.code)) || err || '');
+  if(/not-admin|42501/.test(msg)) return 'ಈ ವಿಶ್ಲೇಷಣೆಯನ್ನು ಪ್ರಾಂಶುಪಾಲರಿಗೆ ಮಾತ್ರ ತೆರೆಯಬಹುದು.';
+  if(/Could not find the function|PGRST202|42883/.test(msg)){
+    return 'ವಿಶ್ಲೇಷಣೆಯ ಕಾರ್ಯವಿಧಾನ ಇನ್ನೂ ಜಾರಿಯಾಗಿಲ್ಲ — supabase/migrations/20261210120000_admin_analytics.sql ಚಾಲನೆ ಮಾಡಿ.';
+  }
+  return 'ವಿಶ್ಲೇಷಣೆ ಲೋಡ್ ಆಗಲಿಲ್ಲ — ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+}
+function admEnsureAnalysis(force){
+  const host = document.getElementById('admAnalysis');
+  if(!host) return;
+  const tid = admTrainingId();
+  if(!tid){
+    host.innerHTML = admEmpty('ಪ್ರಶ್ನೆ ಮಟ್ಟದ ವಿಶ್ಲೇಷಣೆಗೆ ಮೇಲೆ ಒಂದು ತರಬೇತಿ ಆಯ್ಕೆ ಮಾಡಿ.');
+    return;
+  }
+  if(!force && ADM.analysis && ADM.analysisFor === tid){
+    host.innerHTML = admAnalysisHtml(ADM.analysis);
+    return;
+  }
+  if(!sb){ host.innerHTML = admEmpty('ಸಂಪರ್ಕ ಇಲ್ಲ.'); return; }
+  if(ADM.analysisBusy) return;
+  ADM.analysisBusy = true;
+  host.innerHTML = admEmpty('ವಿಶ್ಲೇಷಣೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…');
+  sb.rpc('admin_post_test_analysis', { p_training_id: tid })
+    .then(function(res){
+      if(res && res.error) throw res.error;
+      return res ? res.data : null;
+    })
+    .then(function(data){
+      ADM.analysisBusy = false;
+      ADM.analysis = data || null;
+      ADM.analysisFor = tid;
+      ADM.analysisError = '';
+      const h = document.getElementById('admAnalysis');
+      if(h) h.innerHTML = admAnalysisHtml(data);
+    })
+    .catch(function(err){
+      ADM.analysisBusy = false;
+      ADM.analysis = null;
+      ADM.analysisFor = '';
+      ADM.analysisError = admAnalysisError(err);
+      const h = document.getElementById('admAnalysis');
+      if(h) h.innerHTML = '<div class="form-msg error show">' + esc(ADM.analysisError) + '</div>';
+    });
+}
+function admCorrectIndex(trainingId, qid){
+  if(!ADM.analysis || ADM.analysisFor !== String(trainingId)) return undefined;
+  const q = (ADM.analysis.questions || []).filter(function(x){ return String(x.id) === String(qid); })[0];
+  if(!q || q.correct === null || q.correct === undefined) return undefined;
+  return Number(q.correct);
+}
+function admPostTestView(subId){
+  const s = (DB.submissions || []).filter(function(x){ return String(x.id) === String(subId); })[0];
+  if(!s){ toast('ಸಲ್ಲಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); return; }
+  const t = getTraining(s.trainingId);
+  const info = [
+    ['ಹೆಸರು', s.details.name || s.userName],
+    ['ಕೆ.ಜಿ.ಐ.ಡಿ', s.details.kgid],
+    ['ಇ-ಮೇಲ್', s.details.email],
+    ['ಹುದ್ದೆ', s.designation || '—'],
+    ['ತರಬೇತಿ', s.trainingTitle],
+    ['ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ', fmtDateTime(s.submittedAt)]
+  ];
+  const infoGrid = '<div class="rv-grid">' + info.map(function(kv){
+    return '<div class="rv-row"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1] || '—') + '</span></div>';
+  }).join('') + '</div>';
+
+  const questions = t ? t.questions : [];
+  const rows = questions.length ? questions.map(function(q, i){
+    const given = s.answers ? s.answers[q.id] : undefined;
+    const gi = (given === undefined || given === null || given === '') ? null : Number(given);
+    const text = gi !== null && q.options && q.options[gi] !== undefined ? q.options[gi] : '';
+    const key = admCorrectIndex(s.trainingId, q.id);
+    let mark = '<span class="muted">—</span>';
+    if(gi !== null && key !== undefined) mark = (gi === key) ? '<span class="adm-ok">✔ ಸರಿ</span>' : '<span class="adm-no">✘ ತಪ್ಪು</span>';
+    return '<div class="adm-q"><div class="adm-q-h">' + (i + 1) + '. ' + esc(q.text) + '</div>' +
+      '<div class="small" style="margin-top:4px;">ಆಯ್ಕೆ: <b>' + esc(text || '—') + '</b> &nbsp; ' + mark + '</div>' +
+      (key !== undefined && q.options && q.options[key] !== undefined
+        ? '<div class="tiny muted" style="margin-top:2px;">ಸರಿ ಉತ್ತರ: ' + esc(q.options[key]) + '</div>' : '') +
+      '</div>';
+  }).join('') : admEmpty('ಈ ತರಬೇತಿಗೆ ಪ್ರಶ್ನೆಗಳು ಇಲ್ಲ.');
+
+  const result = s.result;
+  openModal(
+    '<div class="card-head" style="margin-bottom:12px;">' +
+      '<div><h3 style="margin-bottom:4px;">' + esc(s.details.name || s.userName || '—') + '</h3>' +
+        '<div class="small muted">ಅಂತ್ಯ ಪರೀಕ್ಷೆ · ' + esc(s.trainingTitle) + '</div></div>' +
+      '<span class="badge ' + (result.passed ? 'green' : 'red') + '">' +
+        (result.passed ? 'ಉತ್ತೀರ್ಣ' : 'ಅನುತ್ತೀರ್ಣ') + ' · ' + result.pct + '%</span>' +
+    '</div>' +
+    '<h4 style="color:var(--navy);margin:6px 0 4px;">ಶಿಕ್ಷಣಾರ್ಥಿಯ ಮಾಹಿತಿ</h4>' + infoGrid +
+    '<div class="rv-grid" style="margin-top:10px;">' +
+      '<div class="rv-row"><span class="k">ಸರಿ ಉತ್ತರಗಳು</span><span class="v"><b>' + result.correct + '</b> / ' + result.totalQuestions + '</span></div>' +
+      '<div class="rv-row"><span class="k">ಅಂಕ</span><span class="v"><b>' + result.marks + '</b> / ' + result.total + ' (' + result.pct + '%)</span></div>' +
+    '</div>' +
+    '<h4 style="color:var(--navy);margin:16px 0 4px;">ಪ್ರಶ್ನೆಗಳು ಮತ್ತು ಆಯ್ಕೆ ಮಾಡಿದ ಉತ್ತರಗಳು</h4>' + rows +
+    '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+    true
+  );
+}
+
+/* ------------------------------------------------------------
+   4. FEEDBACK — how the participants felt about each session
+   ------------------------------------------------------------ */
+function admFeedbackRows(){
+  const tid = ADM.fbTraining;
+  return (DB.submissions || []).filter(function(s){
+    if(tid && String(s.trainingId) !== String(tid)) return false;
+    const c = feedbackAnswerCounts(s, getTraining(s.trainingId));
+    return (c.p1 + c.p2) > 0;
+  }).sort(function(a, b){ return new Date(b.submittedAt) - new Date(a.submittedAt); });
+}
+function admFeedbackTrainingIds(rows){
+  if(ADM.fbTraining) return [ADM.fbTraining];
+  const ids = {};
+  rows.forEach(function(s){ ids[s.trainingId] = true; });
+  return Object.keys(ids);
+}
+function admRatingTally(rows){
+  const tally = {};
+  rows.forEach(function(s){
+    const t = getTraining(s.trainingId);
+    const ratings = (s.feedback && s.feedback.ratings) || {};
+    part1Active(t).forEach(function(b, i){
+      const label = part1RatingLabel(ratings[b.id] || ratings[String(i)] || '');
+      if(!label) return;
+      tally[label] = (tally[label] || 0) + 1;
+    });
+  });
+  return tally;
+}
+function admRatingColor(label, i){
+  const idx = PART1_RATINGS.indexOf(label);
+  if(idx !== -1) return ADM_PIE_COLORS[idx];
+  return ADM_PIE_COLORS[(i + PART1_RATINGS.length) % ADM_PIE_COLORS.length];
+}
+function admFbFiltered(rows){
+  const q = str(ADM.fbQuery).trim().toLowerCase();
+  if(!q) return rows;
+  return rows.filter(function(s){
+    const hay = [(s.details && s.details.name) || s.userName, (s.details && s.details.kgid),
+                 (s.details && s.details.email), s.trainingTitle].join(' ').toLowerCase();
+    return hay.indexOf(q) !== -1;
+  });
+}
+function admFbRowsHtml(rows){
+  if(!rows.length){
+    return '<tr><td colspan="8"><div class="table-empty">ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆಗಳು ಲಭ್ಯವಿಲ್ಲ.</div></td></tr>';
+  }
+  return rows.map(function(s){
+    const c = feedbackAnswerCounts(s, getTraining(s.trainingId));
+    return '<tr>' +
+      '<td class="td-name">' + esc((s.details && s.details.name) || s.userName || '—') + '</td>' +
+      '<td>' + esc((s.details && s.details.kgid) || '—') + '</td>' +
+      '<td>' + esc((s.details && s.details.email) || '—') + '</td>' +
+      '<td>' + esc(trunc(s.trainingTitle, 28)) + '</td>' +
+      '<td>' + c.p1 + ' / ' + c.p1Total + '</td>' +
+      '<td>' + c.p2 + ' / ' + c.p2Total + '</td>' +
+      '<td>' + esc(fmtDateTime(s.submittedAt)) + '</td>' +
+      '<td><button class="btn btn-ghost btn-sm" data-action="adm-fb-view" data-id="' + esc(s.id) + '">ಪ್ರತಿಕ್ರಿಯೆ</button>' +
+        '<button class="btn btn-ghost btn-sm" data-action="view-submission" data-id="' + esc(s.id) + '">ಪೂರ್ಣ ವಿವರ</button></td>' +
+    '</tr>';
+  }).join('');
+}
+function admFeedbackSection(){
+  const rows = admFeedbackRows();
+  const trainingIds = admFeedbackTrainingIds(rows);
+  const qCount = trainingIds.reduce(function(n, tid){
+    const t = getTraining(tid);
+    return n + part1Active(t).length + part2Active(t).length;
+  }, 0);
+  const tally = admRatingTally(rows);
+  const labels = Object.keys(tally).sort(function(a, b){
+    const ia = PART1_RATINGS.indexOf(a), ib = PART1_RATINGS.indexOf(b);
+    if(ia === -1 && ib === -1) return tally[b] - tally[a];
+    if(ia === -1) return 1;
+    if(ib === -1) return -1;
+    return ia - ib;
+  });
+  const segments = labels.map(function(label, i){
+    return { label: label, value: tally[label], color: admRatingColor(label, i) };
+  });
+  const totalRatings = labels.reduce(function(n, l){ return n + tally[l]; }, 0);
+  const positive = labels.filter(function(l){
+    return l === 'ಅತ್ಯುತ್ತಮ' || l === 'ಅತಿ ಉತ್ತಮ';
+  }).reduce(function(n, l){ return n + tally[l]; }, 0);
+  const positivePct = totalRatings ? Math.round(positive * 100 / totalRatings) : 0;
+
+  const tools = '<div><label class="rg-label" for="admFbTraining">ತರಬೇತಿ</label>' + admTrainingSelect('admFbTraining', ADM.fbTraining, true) + '</div>' +
+    '<div><button class="btn btn-ghost" data-action="adm-export-feedback">' + ICON.print + ' ಪ್ರತಿಕ್ರಿಯೆ Excel</button></div>';
+
+  const cards = admGrid([
+    admCard('ಪ್ರತಿಕ್ರಿಯೆ ನೀಡಿದವರು', rows.length, 'ಸಲ್ಲಿಸಿದ ಶಿಬಿರಾರ್ಥಿಗಳು', 'navy'),
+    admCard('ಪ್ರತಿಕ್ರಿಯೆ ಪ್ರಶ್ನೆಗಳು', qCount, 'ಭಾಗ-1 + ಭಾಗ-2', 'gold'),
+    admCard('ಒಟ್ಟು ಉತ್ತರಗಳು', totalRatings, 'ಎಲ್ಲಾ ಅಭಿಪ್ರಾಯಗಳು', ''),
+    admCard('ಅತ್ಯುತ್ತಮ / ಅತಿ ಉತ್ತಮ', positivePct + '%', positive + ' ಉತ್ತರಗಳು', 'green')
+  ]);
+
+  const pie = '<div class="card"><div class="card-head"><div><h3 style="margin:0;">ಒಟ್ಟು ತೃಪ್ತಿ ವಿತರಣೆ</h3>' +
+      '<div class="small muted" style="margin-top:4px;">ಎಲ್ಲಾ ಭಾಗ-1 ಅಭಿಪ್ರಾಯಗಳಿಂದ ಲೆಕ್ಕ ಹಾಕಲಾಗಿದೆ — ಸಲ್ಲಿಸಿದ ಪ್ರತಿಕ್ರಿಯೆಗೆ ತಕ್ಷಣ ಬದಲಾಗುತ್ತದೆ.</div></div></div>' +
+    (totalRatings ? admDonut(segments) : admEmpty('ಇನ್ನೂ ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆ ಸಲ್ಲಿಸಿಲ್ಲ.')) +
+    '</div>';
+
+  const analysis = admFeedbackQuestionAnalysis(rows, trainingIds);
+
+  const filtered = admFbFiltered(rows);
+  const tableRows = admFbRowsHtml(filtered);
+
+  return admHead('ಪ್ರತಿಕ್ರಿಯೆ ಉತ್ತರಗಳು', 'ತರಬೇತಿಯ ಪ್ರತಿ ಅಧಿವೇಶನದ ಬಗ್ಗೆ ಶಿಬಿರಾರ್ಥಿಗಳ ಅಭಿಪ್ರಾಯ — ಒಟ್ಟು ವಿತರಣೆ ಮತ್ತು ಪ್ರತಿ ಪ್ರಶ್ನೆಯ ವಿಶ್ಲೇಷಣೆ', tools) +
+    cards + pie + analysis +
+    '<div class="card">' +
+      '<div class="card-head"><div><h3 style="margin:0;">ಪ್ರತಿಕ್ರಿಯೆ ಸಲ್ಲಿಸಿದ ಶಿಬಿರಾರ್ಥಿಗಳು</h3>' +
+        '<div class="small muted" style="margin-top:4px;">ಒಟ್ಟು ' + rows.length + ' ಶಿಬಿರಾರ್ಥಿಗಳು ಪ್ರತಿಕ್ರಿಯೆ ಸಲ್ಲಿಸಿದ್ದಾರೆ. ಪ್ರತಿಕ್ರಿಯೆ ಸಲ್ಲಿಸದವರನ್ನು ಇಲ್ಲಿ ತೋರಿಸುವುದಿಲ್ಲ.</div></div></div>' +
+      '<div class="reg-filter"><div class="rf"><label class="rg-label" for="admFbQuery">ಹೆಸರು / ಕೆ.ಜಿ.ಐ.ಡಿ / ಇ-ಮೇಲ್ ಹುಡುಕಿ</label>' +
+        '<input type="text" id="admFbQuery" value="' + esc(ADM.fbQuery) + '" placeholder="ಹುಡುಕಿ..."></div>' +
+        '<div class="small muted" style="flex:1 1 200px;">ತೋರಿಸುತ್ತಿರುವುದು <b id="admFbCount">' + filtered.length + '</b></div></div>' +
+      '<div class="table-wrap"><table class="data">' +
+        '<thead><tr><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇ-ಮೇಲ್</th><th>ತರಬೇತಿ</th>' +
+          '<th>ಭಾಗ-1</th><th>ಭಾಗ-2</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th></th></tr></thead>' +
+        '<tbody id="admFbRows">' + tableRows + '</tbody>' +
+      '</table></div>' +
+    '</div>';
+}
+function admFeedbackQuestionAnalysis(rows, trainingIds){
+  if(!rows.length) return '';
+  const blocks = [];
+  trainingIds.forEach(function(tid){
+    const t = getTraining(tid);
+    if(!t) return;
+    const mine = rows.filter(function(s){ return String(s.trainingId) === String(tid); });
+    const p1 = part1Active(t);
+    const p2 = part2Active(t);
+    const part1Cards = p1.map(function(b, i){
+      const tally = {};
+      mine.forEach(function(s){
+        const ratings = (s.feedback && s.feedback.ratings) || {};
+        const label = part1RatingLabel(ratings[b.id] || ratings[String(i)] || '');
+        if(label) tally[label] = (tally[label] || 0) + 1;
+      });
+      const total = Object.keys(tally).reduce(function(n, k){ return n + tally[k]; }, 0);
+      const labels = PART1_RATINGS.filter(function(r){ return tally[r]; })
+        .concat(Object.keys(tally).filter(function(k){ return PART1_RATINGS.indexOf(k) === -1; }));
+      return '<div class="adm-q"><div class="adm-q-h">' + (i + 1) + '. ' + esc(b.question || b.subject || '—') + '</div>' +
+        '<div class="adm-q-meta">' + esc([b.day, b.subject, b.lecturer].filter(Boolean).join(' · ') || '') +
+          (total ? ' · ' + total + ' ಉತ್ತರಗಳು' : '') + '</div>' +
+        (total ? labels.map(function(l, li){
+          return admBar(l, tally[l], total, admRatingColor(l, li));
+        }).join('') : admEmpty('ಈ ಪ್ರಶ್ನೆಗೆ ಇನ್ನೂ ಉತ್ತರ ಇಲ್ಲ.')) + '</div>';
+    }).join('');
+    const part2Cards = p2.map(function(q, i){
+      if(q.format === 'text'){
+        const answers = mine.map(function(s){
+          const a = str(((s.feedback || {}).answers || {})[q.id]).trim();
+          if(!a) return '';
+          const who = (s.details && s.details.name) || s.userName || '';
+          return '<li>' + esc(who) + ': ' + esc(a) + '</li>';
+        }).filter(Boolean);
+        return '<div class="adm-q"><div class="adm-q-h">' + (p1.length + i + 1) + '. ' + esc(q.text) + '</div>' +
+          (answers.length ? '<ul class="small" style="margin:6px 0 0 18px;line-height:1.9;">' + answers.slice(0, 40).join('') + '</ul>'
+            : admEmpty('ಇನ್ನೂ ಯಾವುದೇ ಲಿಖಿತ ಉತ್ತರ ಇಲ್ಲ.')) + '</div>';
+      }
+      const tally = {};
+      mine.forEach(function(s){
+        const v = ((s.feedback || {}).answers || {})[q.id];
+        fbAnswerList(v).forEach(function(opt){ tally[opt] = (tally[opt] || 0) + 1; });
+      });
+      const total = mine.length;
+      return '<div class="adm-q"><div class="adm-q-h">' + (p1.length + i + 1) + '. ' + esc(q.text) +
+          (q.multi ? ' <span class="badge gold">ಹಲವು ಆಯ್ಕೆ</span>' : '') + '</div>' +
+        '<div class="adm-q-meta">' + total + ' ಶಿಬಿರಾರ್ಥಿಗಳು ಉತ್ತರಿಸಿದ್ದಾರೆ' +
+          (q.multi ? ' · ಹಲವು ಆಯ್ಕೆ ಇರುವುದರಿಂದ ಶೇಕಡಾವಾರು 100 ಕ್ಕಿಂತ ಹೆಚ್ಚಾಗಬಹುದು' : '') + '</div>' +
+        ((q.options || []).map(function(opt){
+          return admBar(opt, tally[opt] || 0, total, '#2E6E8E');
+        }).join('') + Object.keys(tally).filter(function(k){ return (q.options || []).indexOf(k) === -1; }).map(function(k){
+          return admBar(k + ' (ಸಂರಚಿಸದ ಆಯ್ಕೆ)', tally[k], total, '#8A8F98');
+        }).join('')) +
+      '</div>';
+    }).join('');
+    blocks.push('<div class="card card-soft" style="margin-top:16px;">' +
+      '<div class="card-head"><div><h3 style="margin:0;">' + esc(t.title) + '</h3>' +
+        '<div class="small muted" style="margin-top:4px;">' + mine.length + ' ಪ್ರತಿಕ್ರಿಯೆಗಳು · ಭಾಗ-1 ' + p1.length + ' ಪ್ರಶ್ನೆ · ಭಾಗ-2 ' + p2.length + ' ಪ್ರಶ್ನೆ</div></div></div>' +
+      (part1Cards + part2Cards || admEmpty('ಈ ತರಬೇತಿಗೆ ಪ್ರಶ್ನೆಗಳನ್ನು ಸೇರಿಸಲಾಗಿಲ್ಲ.')) + '</div>');
+  });
+  return blocks.join('');
+}
+function admFeedbackView(subId){
+  const s = (DB.submissions || []).filter(function(x){ return String(x.id) === String(subId); })[0];
+  if(!s){ toast('ಸಲ್ಲಿಕೆ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); return; }
+  const t = getTraining(s.trainingId);
+  const fb = s.feedback || {};
+  const p1 = part1Active(t).map(function(b, i){
+    const label = part1RatingLabel((fb.ratings || {})[b.id] || (fb.ratings || {})[String(i)] || '');
+    return '<div class="adm-q"><div class="adm-q-h">' + (i + 1) + '. ' + esc(b.question || b.subject || '—') + '</div>' +
+      '<div class="small" style="margin-top:4px;">ಅಭಿಪ್ರಾಯ: <b>' + esc(label || '—') + '</b></div></div>';
+  }).join('');
+  const p2 = part2Active(t).map(function(q, i){
+    const ans = (fb.answers || {})[q.id];
+    const shown = q.format === 'text' ? esc(str(ans).trim() || '—') : fbAnswerChips(ans);
+    return '<div class="adm-q"><div class="adm-q-h">' + (part1Active(t).length + i + 1) + '. ' + esc(q.text) +
+      (q.multi ? ' <span class="badge gold">ಹಲವು ಆಯ್ಕೆ</span>' : '') + '</div>' +
+      '<div class="small" style="margin-top:4px;white-space:pre-line;">' + shown + '</div></div>';
+  }).join('');
+  openModal(
+    '<div class="card-head" style="margin-bottom:12px;">' +
+      '<div><h3 style="margin-bottom:4px;">' + esc((s.details && s.details.name) || s.userName || '—') + '</h3>' +
+        '<div class="small muted">' + esc(s.trainingTitle) + ' · ' + esc(fmtDateTime(s.submittedAt)) + '</div></div>' +
+      '<span class="badge blue">ಪ್ರತಿಕ್ರಿಯೆ</span>' +
+    '</div>' +
+    '<div class="rv-grid" style="margin-bottom:8px;">' +
+      '<div class="rv-row"><span class="k">ಕೆ.ಜಿ.ಐ.ಡಿ</span><span class="v">' + esc((s.details && s.details.kgid) || '—') + '</span></div>' +
+      '<div class="rv-row"><span class="k">ಇ-ಮೇಲ್</span><span class="v">' + esc((s.details && s.details.email) || '—') + '</span></div>' +
+    '</div>' +
+    (p1 + p2 || admEmpty('ಈ ಸಲ್ಲಿಕೆಯಲ್ಲಿ ಪ್ರತಿಕ್ರಿಯೆ ಇಲ್ಲ.')) +
+    '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+    true
+  );
+}
+
+/* ------------------------------------------------------------
+   5. CERTIFICATE APPROVAL — the register that sits beside it
+   ------------------------------------------------------------ */
+function admCertListRows(){
+  const q = str(ADM.certListQuery).trim().toLowerCase();
+  return (DB.certRequests || []).filter(function(r){
+    if(ADM.certListFilter !== 'all' && r.status !== ADM.certListFilter) return false;
+    if(!q) return true;
+    const sub = crSubmission(r);
+    const t = getTraining(r.trainingId);
+    const hay = [r.studentName, r.accountEmail, (sub && sub.kgid) || '', t ? t.title : ''].join(' ').toLowerCase();
+    return hay.indexOf(q) !== -1;
+  }).sort(function(a, b){ return String(b.requestedAt).localeCompare(String(a.requestedAt)); });
+}
+function admCertForRequest(r){
+  return (DB.certificates || []).filter(function(c){
+    return String(c.id) === String(r.certificateId) || String(c.submissionId) === String(r.submissionId);
+  })[0] || null;
+}
+function admCertListRowsHtml(){
+  const rows = admCertListRows();
+  if(!rows.length){
+    return '<tr><td colspan="8"><div class="table-empty">ಈ ಫಿಲ್ಟರ್ಗೆ ಯಾವುದೇ ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆ ಇಲ್ಲ.</div></td></tr>';
+  }
+  return rows.map(function(r){
+    const sub = crSubmission(r);
+    const t = getTraining(r.trainingId);
+    const cert = admCertForRequest(r);
+    return '<tr>' +
+      '<td class="td-name">' + esc(r.studentName || '—') + '<div class="tiny muted">' + esc(r.accountEmail || '') + '</div></td>' +
+      '<td>' + esc((sub && sub.details && sub.details.kgid) || '—') + '</td>' +
+      '<td>' + esc(trunc(t ? t.title : r.trainingId, 28)) + '</td>' +
+      '<td>' + esc(fmtDateTime(r.requestedAt)) + '</td>' +
+      '<td>' + esc(r.decidedAt ? fmtDateTime(r.decidedAt) : '—') + '</td>' +
+      '<td>' + certReqBadge(r.status) + '</td>' +
+      '<td>' + (cert ? '<span class="badge gold">' + esc(cert.number) + '</span>' : '<span class="badge grey">—</span>') + '</td>' +
+      '<td><button class="btn btn-ghost btn-sm" data-action="certreq-view" data-id="' + esc(r.id) + '">' + ICON.eye + ' ತೆರೆಯಿರಿ</button>' +
+        (cert ? '<button class="btn btn-ghost btn-sm" data-action="adm-cert-view" data-id="' + esc(cert.id) + '">ಪ್ರಮಾಣಪತ್ರ</button>' : '') + '</td>' +
+    '</tr>';
+  }).join('');
+}
+function admCertListPaint(){
+  const host = document.getElementById('certListRows');
+  if(host) host.innerHTML = admCertListRowsHtml();
+  const n = document.getElementById('certListCount');
+  if(n) n.textContent = String(admCertListRows().length);
+}
+function admCertListCard(){
+  const opts = [['all', 'ಎಲ್ಲಾ'], ['pending', 'ಬಾಕಿ'], ['approved', 'ಅನುಮೋದಿತ'], ['rejected', 'ತಿರಸ್ಕೃತ']].map(function(o){
+    return '<option value="' + o[0] + '"' + (ADM.certListFilter === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+  }).join('');
+  return '<div class="card" style="margin-top:16px;">' +
+    '<div class="card-head"><div><h3 style="margin:0;">ಪ್ರಮಾಣಪತ್ರ ಪಟ್ಟಿ</h3>' +
+      '<div class="small muted" style="margin-top:4px;">ಎಲ್ಲಾ ಕೋರಿಕೆಗಳು ಮತ್ತು ಅವುಗಳ ಸ್ಥಿತಿ — ಕೋರಿಕೆ ದಿನಾಂಕ, ನಿರ್ಧಾರದ ದಿನಾಂಕ ಮತ್ತು ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ.</div></div>' +
+      '<span class="badge blue" id="certListCount">' + admCertListRows().length + '</span>' +
+    '</div>' +
+    '<div class="reg-filter">' +
+      '<div class="rf"><label class="rg-label" for="certListQuery">ಹೆಸರು / ಇ-ಮೇಲ್ / ಕೆ.ಜಿ.ಐ.ಡಿ ಹುಡುಕಿ</label>' +
+        '<input type="text" id="certListQuery" value="' + esc(ADM.certListQuery) + '" placeholder="ಹುಡುಕಿ..."></div>' +
+      '<div class="rf"><label class="rg-label" for="certListFilter">ಸ್ಥಿತಿ</label>' +
+        '<select id="certListFilter">' + opts + '</select></div>' +
+    '</div>' +
+    '<div class="table-wrap"><table class="data">' +
+      '<thead><tr><th>ವಿದ್ಯಾರ್ಥಿ</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ತರಬೇತಿ</th><th>ಕೋರಿಕೆ ದಿನಾಂಕ</th>' +
+        '<th>ನಿರ್ಧಾರದ ದಿನಾಂಕ</th><th>ಸ್ಥಿತಿ</th><th>ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ</th><th></th></tr></thead>' +
+      '<tbody id="certListRows">' + admCertListRowsHtml() + '</tbody>' +
+    '</table></div>' +
+    '<div class="adm-table-note">ಅನುಮೋದಿತ ಕೋರಿಕೆಗೆ ಮಾತ್ರ ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ ಇರುತ್ತದೆ; ಶಿಬಿರಾರ್ಥಿಯೇ ತನ್ನ ಖಾತೆಯಿಂದ ಡೌನ್‌ಲೋಡ್ ಮಾಡುತ್ತಾರೆ.</div>' +
+  '</div>';
+}
+function admCertRecordView(certId){
+  const c = (DB.certificates || []).filter(function(x){ return String(x.id) === String(certId); })[0];
+  if(!c){ toast('ಪ್ರಮಾಣಪತ್ರ ಕಂಡುಬಂದಿಲ್ಲ.', 'error'); return; }
+  const rows = [
+    ['ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ', c.number],
+    ['ಶಿಬಿರಾರ್ಥಿ', c.studentName],
+    ['ಕೆ.ಜಿ.ಐ.ಡಿ', c.kgid || '—'],
+    ['ತರಬೇತಿ', c.trainingTitle],
+    ['ಅಂಕ', c.marks + ' / ' + c.total + ' (' + c.pct + '%)'],
+    ['ನೀಡಿದ ದಿನಾಂಕ', fmtDateTime(c.issuedAt)]
+  ];
+  openModal(
+    '<div class="card-head" style="margin-bottom:12px;">' +
+      '<div><h3 style="margin-bottom:4px;">ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆ</h3>' +
+        '<div class="small muted">' + esc(c.studentName) + '</div></div>' +
+      '<span class="badge gold">' + esc(c.number) + '</span>' +
+    '</div>' +
+    '<div class="rv-grid">' + rows.map(function(kv){
+      return '<div class="rv-row"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1] || '—') + '</span></div>';
+    }).join('') + '</div>' +
+    '<p class="muted small" style="margin-top:12px;">ಇದು ಅನುಮೋದನೆಯಿಂದ ಹುಟ್ಟಿದ ಅಧಿಕೃತ ದಾಖಲೆ. ಡೌನ್‌ಲೋಡ್ ಶಿಬಿರಾರ್ಥಿಯ ಖಾತೆಯಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯ.</p>' +
+    '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+    true
+  );
+}
+
+/* ------------------------------------------------------------
+   Excel — a real multi-sheet .xlsx, written in the browser
+   (same OOXML/zip writer the registration export already uses)
+   ------------------------------------------------------------ */
+function admSheetName(raw, fallback){
+  const clean = String(raw || fallback || 'Sheet').replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
+  return clean || fallback || 'Sheet';
+}
+function admSheetXml(sheet){
+  const cols = sheet.columns || [];
+  const header = cols.map(function(c, i){
+    return '<c r="' + regColName(i + 1) + '1" s="1" t="inlineStr"><is><t xml:space="preserve">' + regXml(c.h) + '</t></is></c>';
+  }).join('');
+  const body = (sheet.rows || []).map(function(r, ri){
+    if(r && r._empty){
+      return '<row r="' + (ri + 2) + '">' +
+        '<c r="A' + (ri + 2) + '" s="2" t="inlineStr"><is><t xml:space="preserve">' + regXml(r._empty) + '</t></is></c>' +
+      '</row>';
+    }
+    return '<row r="' + (ri + 2) + '">' + cols.map(function(c, ci){
+      const ref = regColName(ci + 1) + (ri + 2);
+      const v = c.get ? c.get(r, ri) : '';
+      const sv = v == null ? '' : String(v);
+      if(c.num && /^\d+$/.test(sv)) return '<c r="' + ref + '" s="3"><v>' + sv + '</v></c>';
+      return '<c r="' + ref + '" s="2" t="inlineStr"><is><t xml:space="preserve">' + regXml(sv) + '</t></is></c>';
+    }).join('') + '</row>';
+  }).join('');
+  const widths = cols.map(function(c, i){
+    return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + (c.w || 18) + '" customWidth="1"/>';
+  }).join('');
+  const lastRow = (sheet.rows || []).length + 1;
+  const lastCol = regColName(Math.max(cols.length, 1));
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0" tabSelected="1">' +
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' +
+        '<selection pane="bottomLeft" activeCell="A2" sqref="A2"/>' +
+      '</sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="16"/>' +
+      '<cols>' + widths + '</cols>' +
+      '<sheetData><row r="1" ht="32" customHeight="1">' + header + '</row>' + body + '</sheetData>' +
+      (cols.length ? '<autoFilter ref="A1:' + lastCol + lastRow + '"/>' : '') +
+      '<pageMargins left="0.3" right="0.3" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
+    '</worksheet>';
+}
+function admWorkbookXml(sheets){
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheets>' + sheets.map(function(s, i){
+        return '<sheet name="' + regXml(admSheetName(s.name, 'Sheet' + (i + 1))) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>';
+      }).join('') + '</sheets>' +
+      '<calcPr calcId="0"/>' +
+    '</workbook>';
+}
+function admWorkbookRels(n){
+  let rels = '';
+  for(let i = 1; i <= n; i++){
+    rels += '<Relationship Id="rId' + i + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + i + '.xml"/>';
+  }
+  rels += '<Relationship Id="rId' + (n + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + rels + '</Relationships>';
+}
+function admContentTypes(n){
+  let over = '';
+  for(let i = 1; i <= n; i++){
+    over += '<Override PartName="/xl/worksheets/sheet' + i + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+  }
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+      over +
+      '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+}
+function admXlsxBytes(sheets){
+  const files = [
+    { name:'[Content_Types].xml', text: admContentTypes(sheets.length) },
+    { name:'_rels/.rels', text: REG_XLSX_STATIC.rootRels },
+    { name:'xl/workbook.xml', text: admWorkbookXml(sheets) },
+    { name:'xl/_rels/workbook.xml.rels', text: admWorkbookRels(sheets.length) },
+    { name:'xl/styles.xml', text: regXlsxStyles() }
+  ];
+  sheets.forEach(function(s, i){
+    files.push({ name:'xl/worksheets/sheet' + (i + 1) + '.xml', text: admSheetXml(s) });
+  });
+  return regZip(files);
+}
+function admDownloadXlsx(sheets, filename, okMsg){
+  try{
+    const bytes = admXlsxBytes(sheets);
+    const blob = new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); if(a.parentNode) a.parentNode.removeChild(a); }, 1500);
+    toast(okMsg || 'Excel ಫೈಲ್ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.', 'ok');
+    return true;
+  }catch(e){
+    console.warn('[xlsx] admin export failed', e && e.message);
+    toast('ರಫ್ತು ವಿಫಲವಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.', 'error');
+    return false;
+  }
+}
+function admEmptyRow(text, span){
+  return [{ _empty: text, _span: span || 1 }];
+}
+function admExportPreTest(){
+  const tid = admTrainingId();
+  const roster = admRoster(tid);
+  const rows = roster.filter(function(r){ return admPreStatus(r) !== 'not_started'; });
+  const columns = [
+    { h:'ಕ್ರ.ಸಂ.', w:8, num:true, get:function(r, i){ return String(i + 1); } },
+    { h:'ಹೆಸರು', w:30, get:function(r){ return r.name; } },
+    { h:'ಕೆ.ಜಿ.ಐ.ಡಿ', w:18, get:function(r){ return r.kgid; } },
+    { h:'ಇ-ಮೇಲ್', w:30, get:function(r){ return r.email; } },
+    { h:'ತರಬೇತಿ', w:34, get:function(r, i){ return r.__training; } },
+    { h:'ಸ್ಥಿತಿ', w:20, get:function(r){ return preTestLabel(admPreStatus(r)); } },
+    { h:'ಉತ್ತರಿಸಿದ ಪ್ರಶ್ನೆಗಳು', w:16, num:true, get:function(r){ return admPreAnswered(r); } },
+    { h:'ಒಟ್ಟು ಪ್ರಶ್ನೆಗಳು', w:14, num:true, get:function(r){ return PRE_TEST_QUESTIONS.length; } }
+  ];
+  PRE_TEST_QUESTIONS.forEach(function(q, i){
+    columns.push({ h:'Q' + (i + 1), w:28, get:function(r){
+      const list = (r.reg && r.reg.preAssessment) || [];
+      const hit = list.filter(function(a){ return a && (a.qid === q.id || a.questionId === q.id); })[0] || list[i];
+      if(!hit) return '';
+      return hit.optionText || hit.option_text || hit.answer || '';
+    } });
+  });
+  columns.push({ h:'ಪ್ರಾರಂಭಿಸಿದ ದಿನಾಂಕ', w:20, get:function(r){ return r.attempt ? regDateTimeText(r.attempt.startedAt) : ''; } });
+  columns.push({ h:'ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ', w:20, get:function(r){ return r.attempt ? regDateTimeText(r.attempt.completedAt) : ''; } });
+
+  const data = rows.map(function(r){
+    return Object.assign({}, r, { __training: admTrainingTitle(r.trainingId) });
+  });
+  const sheetRows = data.length ? data : admEmptyRow('ಯಾವುದೇ ಪೂರ್ವ ಪರೀಕ್ಷೆ ದಾಖಲೆ ಇಲ್ಲ.');
+  const sheet = { name: admSheetName(tid ? admTrainingTitle(tid) : 'Pre-Test', 'Pre-Test'),
+                  columns: columns, rows: sheetRows };
+  const stamp = new Date().toISOString().slice(0, 10);
+  admDownloadXlsx([sheet], 'pre_test_report_' + stamp + '.xlsx',
+    data.length ? data.length + ' ದಾಖಲೆಗಳನ್ನು Excel ಫೈಲ್ ಆಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.' : 'ದಾಖಲೆಗಳಿಲ್ಲ — ಖಾಲಿ ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.');
+}
+function admExportPostTest(){
+  const tid = admTrainingId();
+  const roster = admRoster(tid);
+  const rows = roster.filter(function(r){ return !!r.sub; });
+  const analysis = (ADM.analysis && ADM.analysisFor === tid) ? ADM.analysis : null;
+  const questions = (getTraining(tid) ? getTraining(tid).questions : []);
+
+  /* sheet 1 — one line per student */
+  const cols1 = [
+    { h:'ಕ್ರ.ಸಂ.', w:8, num:true, get:function(r, i){ return String(i + 1); } },
+    { h:'ಹೆಸರು', w:30, get:function(r){ return r.name; } },
+    { h:'ಕೆ.ಜಿ.ಐ.ಡಿ', w:18, get:function(r){ return r.kgid; } },
+    { h:'ಇ-ಮೇಲ್', w:30, get:function(r){ return r.email; } },
+    { h:'ತರಬೇತಿ', w:34, get:function(r){ return r.sub ? r.sub.trainingTitle : ''; } },
+    { h:'ಸ್ಥಿತಿ', w:14, get:function(r){ return r.sub ? 'ಸಲ್ಲಿಸಿದೆ' : 'ಸಲ್ಲಿಸಿಲ್ಲ'; } },
+    { h:'ಸರಿ ಉತ್ತರಗಳು', w:12, num:true, get:function(r){ return r.sub ? r.sub.result.correct : ''; } },
+    { h:'ತಪ್ಪು ಉತ್ತರಗಳು', w:12, num:true, get:function(r){ return r.sub ? r.sub.result.wrong : ''; } },
+    { h:'ಒಟ್ಟು ಪ್ರಶ್ನೆಗಳು', w:12, num:true, get:function(r){ return r.sub ? r.sub.result.totalQuestions : ''; } },
+    { h:'ಅಂಕ', w:10, num:true, get:function(r){ return r.sub ? r.sub.result.marks : ''; } },
+    { h:'ಒಟ್ಟು ಅಂಕ', w:10, num:true, get:function(r){ return r.sub ? r.sub.result.total : ''; } },
+    { h:'ಶೇಕಡಾವಾರು', w:12, num:true, get:function(r){ return r.sub ? r.sub.result.pct : ''; } },
+    { h:'ಫಲಿತಾಂಶ', w:14, get:function(r){ return r.sub ? (r.sub.result.passed ? 'ಉತ್ತೀರ್ಣ' : 'ಅನುತ್ತೀರ್ಣ') : ''; } },
+    { h:'ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ', w:20, get:function(r){ return r.sub ? fmtDateTime(r.sub.submittedAt) : ''; } }
+  ];
+
+  /* sheet 2 — question level */
+  const cols2 = [
+    { h:'ಪ್ರಶ್ನೆ ಸಂಖ್ಯೆ', w:12, num:true, get:function(q){ return q.position; } },
+    { h:'ಪ್ರಶ್ನೆ', w:48, get:function(q){ return q.text; } },
+    { h:'ಆಯ್ಕೆ', w:34, get:function(q, i){ return q.__option; } },
+    { h:'ಶಿಬಿರಾರ್ಥಿಗಳು', w:14, num:true, get:function(q){ return q.__count; } },
+    { h:'ಶೇಕಡಾವಾರು', w:12, num:true, get:function(q){ return q.__pct; } },
+    { h:'ಸರಿ ಉತ್ತರ', w:12, get:function(q){ return q.__correct ? 'ಹೌದು' : ''; } }
+  ];
+  const qRows = [];
+  (analysis ? analysis.questions : []).forEach(function(q){
+    const total = Number(analysis.submissions) || 0;
+    (q.options || []).forEach(function(opt, oi){
+      qRows.push({ position: q.position, text: q.text, __option: opt,
+        __count: (q.counts || [])[oi] || 0,
+        __pct: total ? Math.round(((q.counts || [])[oi] || 0) * 100 / total) : 0,
+        __correct: Number(q.correct) === oi });
+    });
+  });
+
+  /* sheet 3 — every student's answer per question, with a tick */
+  const cols3 = [
+    { h:'ಕ್ರ.ಸಂ.', w:8, num:true, get:function(r, i){ return String(i + 1); } },
+    { h:'ಹೆಸರು', w:28, get:function(r){ return r.name; } },
+    { h:'ಕೆ.ಜಿ.ಐ.ಡಿ', w:16, get:function(r){ return r.kgid; } }
+  ];
+  questions.forEach(function(q, i){
+    cols3.push({ h:'Q' + (i + 1), w:30, get:function(r){
+      const sub = r.sub;
+      if(!sub) return '';
+      const given = sub.answers ? sub.answers[q.id] : undefined;
+      const gi = (given === undefined || given === null || given === '') ? null : Number(given);
+      if(gi === null || !q.options || q.options[gi] === undefined) return '';
+      const key = (analysis ? (analysis.questions || []).filter(function(x){ return String(x.id) === String(q.id); })[0] : null);
+      const correct = key && key.correct !== null && key.correct !== undefined && Number(key.correct) === gi;
+      return (correct ? '✔ ' : '✘ ') + q.options[gi];
+    } });
+  });
+
+  const mainRows = rows.length ? rows : admEmptyRow('ಯಾವುದೇ ಅಂತ್ಯ ಪರೀಕ್ಷೆ ದಾಖಲೆ ಇಲ್ಲ.');
+  const sheets = [
+    { name: 'ಅಂತ್ಯ ಪರೀಕ್ಷೆ', columns: cols1, rows: mainRows },
+    { name: 'ಪ್ರಶ್ನೆ ವಿಶ್ಲೇಷಣೆ', columns: cols2, rows: qRows.length ? qRows : admEmptyRow('ವಿಶ್ಲೇಷಣೆ ಲಭ್ಯವಿಲ್ಲ.') },
+    { name: 'ಉತ್ತರಗಳು', columns: cols3, rows: mainRows }
+  ];
+  const stamp = new Date().toISOString().slice(0, 10);
+  admDownloadXlsx(sheets, 'post_test_report_' + stamp + '.xlsx',
+    rows.length ? rows.length + ' ದಾಖಲೆಗಳನ್ನು Excel ಫೈಲ್ ಆಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.' : 'ದಾಖಲೆಗಳಿಲ್ಲ — ಖಾಲಿ ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.');
+}
+function admExportFeedback(){
+  const rows = admFeedbackRows();
+  const cols = [
+    { h:'ಕ್ರ.ಸಂ.', w:8, num:true, get:function(s, i){ return String(i + 1); } },
+    { h:'ಹೆಸರು', w:28, get:function(s){ return (s.details && s.details.name) || s.userName; } },
+    { h:'ಕೆ.ಜಿ.ಐ.ಡಿ', w:16, get:function(s){ return (s.details && s.details.kgid) || ''; } },
+    { h:'ಇ-ಮೇಲ್', w:28, get:function(s){ return (s.details && s.details.email) || ''; } },
+    { h:'ತರಬೇತಿ', w:30, get:function(s){ return s.trainingTitle; } },
+    { h:'ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ', w:20, get:function(s){ return fmtDateTime(s.submittedAt); } }
+  ];
+  const tids = admFeedbackTrainingIds(rows);
+  const trainings = tids.map(function(tid){ return getTraining(tid); }).filter(Boolean);
+  const blocks = [];
+  trainings.forEach(function(t){ part1Active(t).forEach(function(b){ blocks.push({ t:t, b:b }); }); });
+  const part2 = [];
+  trainings.forEach(function(t){ part2Active(t).forEach(function(q){ part2.push({ t:t, q:q }); }); });
+  blocks.forEach(function(x, i){
+    cols.push({ h:'ಭಾಗ-1 ಪ್ರಶ್ನೆ ' + (i + 1), w:26, get:function(s){
+      if(String(s.trainingId) !== String(x.t.id)) return '';
+      const ratings = (s.feedback && s.feedback.ratings) || {};
+      return part1RatingLabel(ratings[x.b.id] || '');
+    } });
+  });
+  part2.forEach(function(x, i){
+    cols.push({ h:'ಭಾಗ-2 ಪ್ರಶ್ನೆ ' + (i + 1), w:26, get:function(s){
+      if(String(s.trainingId) !== String(x.t.id)) return '';
+      return fbAnswerText(((s.feedback || {}).answers || {})[x.q.id]);
+    } });
+  });
+  const stamp = new Date().toISOString().slice(0, 10);
+  admDownloadXlsx([{ name:'ಪ್ರತಿಕ್ರಿಯೆ', columns: cols, rows: rows.length ? rows : admEmptyRow('ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆ ಇಲ್ಲ.') }],
+    'feedback_report_' + stamp + '.xlsx',
+    rows.length ? rows.length + ' ಪ್ರತಿಕ್ರಿಯೆಗಳನ್ನು Excel ಫೈಲ್ ಆಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಲಾಗಿದೆ.' : 'ಪ್ರತಿಕ್ರಿಯೆಗಳಿಲ್ಲ — ಖಾಲಿ ವರದಿ ಡೌನ್‌ಲೋಡ್ ಆಗಿದೆ.');
+}
+
+/* ------------------------------------------------------------
+   bindings for the six sections
+   ------------------------------------------------------------ */
+function bindAdmTrainingSelect(){
+  const sel = document.getElementById('admTraining');
+  if(!sel) return;
+  sel.addEventListener('change', function(){
+    ADM.training = sel.value;
+    ADM.analysis = null;
+    ADM.analysisFor = '';
+    render();
+  });
+}
+function bindAdmPreTest(){
+  bindAdmTrainingSelect();
+  const q = document.getElementById('admPreQuery');
+  if(q) q.addEventListener('input', function(){ ADM.preQuery = q.value; admPrePaint(); });
+  const f = document.getElementById('admPreFilter');
+  if(f) f.addEventListener('change', function(){ ADM.preFilter = f.value; admPrePaint(); });
+}
+function bindAdmPostTest(){
+  bindAdmTrainingSelect();
+  const q = document.getElementById('admPostQuery');
+  if(q) q.addEventListener('input', function(){ ADM.postQuery = q.value; admPostPaint(); });
+  const f = document.getElementById('admPostFilter');
+  if(f) f.addEventListener('change', function(){ ADM.postFilter = f.value; admPostPaint(); });
+  admEnsureAnalysis(false);
+}
+function bindAdmFeedback(){
+  const sel = document.getElementById('admFbTraining');
+  if(sel) sel.addEventListener('change', function(){ ADM.fbTraining = sel.value; render(); });
+  const q = document.getElementById('admFbQuery');
+  if(q) q.addEventListener('input', function(){
+    ADM.fbQuery = q.value;
+    const rows = admFbFiltered(admFeedbackRows());
+    const n = document.getElementById('admFbCount');
+    if(n) n.textContent = String(rows.length);
+    const host = document.getElementById('admFbRows');
+    if(host) host.innerHTML = admFbRowsHtml(rows);
+  });
+}
+function bindAdmCertList(){
+  const q = document.getElementById('certListQuery');
+  if(q) q.addEventListener('input', function(){ ADM.certListQuery = q.value; admCertListPaint(); });
+  const f = document.getElementById('certListFilter');
+  if(f) f.addEventListener('change', function(){ ADM.certListFilter = f.value; admCertListPaint(); });
+}
+
+/* ============================================================
    SECTION D — RENDER ENTRY
    ============================================================ */
 const appEl = document.getElementById('app');
@@ -2648,6 +3957,10 @@ function bindPostRender(){
 
   bindRegistrationInputs();
   bindCertApprovalInputs();
+  if(state.adminSection === 'pretest')      bindAdmPreTest();
+  if(state.adminSection === 'posttest')     bindAdmPostTest();
+  if(state.adminSection === 'feedback')     bindAdmFeedback();
+  if(state.adminSection === 'certapprovals') bindAdmCertList();
 
   /* ---- ಭಾಗ-1 editor: day / date / session range, Edit for All or One --- */
   $$('[data-p1]').forEach(el => {
@@ -3955,63 +5268,60 @@ function showStageMsg(text, type){
    SECTION J — ADMIN SHELL & DASHBOARD
    ============================================================ */
 function viewAdminShell(u){
-  const sections = [
-    { k:'overview',    label:'ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',   icon:ICON.dashboard },
-    { k:'trainings',   label:'ತರಬೇತಿ ನಿರ್ವಹಣೆ',  icon:ICON.book },
-    { k:'results',     label:'ವಿದ್ಯಾರ್ಥಿ ಫಲಿತಾಂಶ', icon:ICON.results },
-    { k:'registrations',label:'ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ', icon:ICON.users },
-    { k:'feedback',    label:'ಪ್ರತಿಕ್ರಿಯೆ',      icon:ICON.feedback },
-    { k:'certificates',label:'ಪ್ರಮಾಣಪತ್ರಗಳು',   icon:ICON.cert },
-    { k:'certapprovals',label:'ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ', icon:ICON.cert },
-    { k:'accounts',   label:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು', icon:ICON.users },
-    { k:'certdesigner',label:'Certificate Designer', icon:ICON.cert },
-    { k:'backup',      label:'ಡೇಟಾ ಬ್ಯಾಕಪ್',   icon:ICON.settings },
-    { k:'settings',    label:'ಸಂಯೋಜನೆಗಳು',      icon:ICON.settings }
-  ];
+  /* The six sections the Principal works through, in this order. The older
+     tools stay below them, so reordering the menu removed nothing. */
+  const navItem = function(s, num){
+    return '<button class="nav-item' + (state.adminSection === s.k ? ' active' : '') +
+      '" data-action="admin-nav" data-to="' + s.k + '">' + s.icon +
+      '<span class="nav-txt">' + esc(s.label) + '</span>' +
+      (num ? '<span class="nav-num">' + num + '</span>' : '') +
+    '</button>';
+  };
+  const nav = ADMIN_SECTIONS.map(function(s, i){ return navItem(s, i + 1); }).join('');
+  const toolsNav = ADMIN_TOOLS.map(function(s){ return navItem(s, 0); }).join('');
 
-  const nav = sections.map(s =>
-    '<button class="nav-item' + (state.adminSection === s.k ? ' active' : '') + '" data-action="admin-nav" data-to="' + s.k + '">' +
-      s.icon + '<span>' + esc(s.label) + '</span>' +
-    '</button>'
-  ).join('');
-
-  let body = '';
-  if(state.adminSection === 'overview')      body = adminOverview();
-  else if(state.adminSection === 'trainings')body = adminTrainings();
-  else if(state.adminSection === 'results')  body = adminResults();
-  else if(state.adminSection === 'registrations') body = adminRegistrations();
-  else if(state.adminSection === 'feedback') body = adminFeedback();
-  else if(state.adminSection === 'certificates') body = adminCertificates();
-  else if(state.adminSection === 'certapprovals') body = adminCertApprovals();
-  else if(state.adminSection === 'accounts') body = adminStudentAccounts();
-  else if(state.adminSection === 'certdesigner') body = adminCertDesigner();
-  else if(state.adminSection === 'backup') body = adminBackup();
-  else if(state.adminSection === 'settings') body = adminSettings();
+  const VIEWS = {
+    registrations: adminRegistrations,
+    pretest:       admPreTestSection,
+    posttest:      admPostTestSection,
+    feedback:      admFeedbackSection,
+    certapprovals: adminCertApprovals,
+    certdesigner:  adminCertDesigner,
+    overview:      adminOverview,
+    trainings:     adminTrainings,
+    results:       adminResults,
+    certificates:  adminCertificates,
+    accounts:      adminStudentAccounts,
+    backup:        adminBackup,
+    settings:      adminSettings
+  };
+  const view = VIEWS[state.adminSection] || adminRegistrations;
+  const body = view();
 
   const titles = {
-    overview:'ನಿರ್ವಾಹಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
-    trainings:'ತರಬೇತಿ ನಿರ್ವಹಣೆ',
-    results:'ವಿದ್ಯಾರ್ಥಿ ಫಲಿತಾಂಶಗಳು',
-    registrations:'ನೋಂದಣಿ ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ',
-    feedback:'ಪ್ರತಿಕ್ರಿಯೆ ಉತ್ತರಗಳು',
-    certificates:'ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆಗಳು',
-    accounts:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು',
-    certdesigner:'Certificate Designer',
-    backup:'ಡೇಟಾ ಬ್ಯಾಕಪ್',
+    registrations:'ನೋಂದಣಿ', pretest:'ಪೂರ್ವ ಪರೀಕ್ಷೆ', posttest:'ಅಂತ್ಯ ಪರೀಕ್ಷೆ',
+    feedback:'ಪ್ರತಿಕ್ರಿಯೆ', certapprovals:'ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ', certdesigner:'Certificate Designer',
+    overview:'ನಿರ್ವಾಹಕ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್', trainings:'ತರಬೇತಿ ನಿರ್ವಹಣೆ', results:'ವಿದ್ಯಾರ್ಥಿ ಫಲಿತಾಂಶಗಳು',
+    certificates:'ಪ್ರಮಾಣಪತ್ರ ದಾಖಲೆಗಳು', accounts:'ವಿದ್ಯಾರ್ಥಿ ಖಾತೆಗಳು', backup:'ಡೇಟಾ ಬ್ಯಾಕಪ್',
     settings:'ಸಂಯೋಜನೆಗಳು'
   };
 
   return '<div class="app-shell">' +
     '<aside class="sidebar" id="sidebar">' + sidebarBrand() +
       '<nav class="sb-nav">' +
-        '<div class="sb-label">ನಿರ್ವಹಣೆ</div>' + nav +
+        '<div class="sb-label">ತರಬೇತಿ ಕಾರ್ಯಪ್ರವಾಹ</div>' + nav +
+        '<div class="sb-label" style="margin-top:16px;">ಇತರ ಸಾಧನಗಳು</div>' + toolsNav +
       '</nav>' +
       sidebarUserCard(u) +
     '</aside>' +
     '<div class="sidebar-overlay" id="sidebarOverlay" data-action="close-sidebar"></div>' +
     '<div class="main-col">' +
       topbar(titles[state.adminSection] || 'ನಿರ್ವಾಹಕ', 'ಪ್ರಾಂಶುಪಾಲರು · ' + INSTITUTE, u) +
-      '<main class="main">' + body + '</main>' +
+      '<main class="main">' +
+        (DataStore.loading ? '<div class="card card-soft" style="margin-bottom:16px;"><span class="small muted">ಡೇಟಾಬೇಸ್‌ನಿಂದ ಮಾಹಿತಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ…</span></div>' : '') +
+        (DataStore.error ? '<div class="form-msg error show" style="margin-bottom:16px;">ಮಾಹಿತಿ ಲೋಡ್ ಆಗಲಿಲ್ಲ — ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.</div>' : '') +
+        body +
+      '</main>' +
     '</div>' +
   '</div>';
 }
@@ -4856,29 +6166,6 @@ function feedbackAnswerCounts(sub, t){
   return { p1:a1, p1Total:p1.length, p2:a2, p2Total:p2.length };
 }
 
-function adminFeedback(){
-  const subs = DB.submissions.slice().sort((a,b) => new Date(b.submittedAt) - new Date(a.submittedAt));
-  const rows = subs.length ? subs.map(s => {
-    const t = getTraining(s.trainingId);
-    const c = feedbackAnswerCounts(s, t);
-    return '<tr>' +
-      '<td data-label="ವಿದ್ಯಾರ್ಥಿ"><span class="td-name">' + esc(s.details.name || s.userName) + '</span></td>' +
-      '<td data-label="ತರಬೇತಿ">' + esc(trunc(s.trainingTitle, 30)) + '</td>' +
-      '<td data-label="ಭಾಗ-1">' + c.p1 + ' / ' + c.p1Total + '</td>' +
-      '<td data-label="ಭಾಗ-2">' + c.p2 + ' / ' + c.p2Total + '</td>' +
-      '<td data-label="ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ">' + esc(fmtDateTime(s.submittedAt)) + '</td>' +
-      '<td data-label=""><button class="btn btn-ghost btn-sm" data-action="view-submission" data-id="' + esc(s.id) + '">ಪೂರ್ಣ ಪ್ರತಿಕ್ರಿಯೆ</button></td>' +
-    '</tr>';
-  }).join('') : '<tr><td colspan="6"><div class="table-empty">ಯಾವುದೇ ಪ್ರತಿಕ್ರಿಯೆಗಳು ಲಭ್ಯವಿಲ್ಲ.</div></td></tr>';
-
-  return '' +
-  '<div class="page-head"><h2>ಪ್ರತಿಕ್ರಿಯೆ ಉತ್ತರಗಳು</h2><div class="ph-sub">ಶಿಬಿರಾರ್ಥಿಗಳ ಭಾಗ-1 ಮತ್ತು ಭಾಗ-2 ಪ್ರತಿಕ್ರಿಯೆಗಳು</div></div>' +
-  '<div class="card"><div class="table-wrap"><table class="data">' +
-    '<thead><tr><th>ವಿದ್ಯಾರ್ಥಿ</th><th>ತರಬೇತಿ</th><th>ಭಾಗ-1</th><th>ಭಾಗ-2</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th></th></tr></thead>' +
-    '<tbody>' + rows + '</tbody>' +
-  '</table></div></div>';
-}
-
 function adminCertificates(){
   const certs = DB.certificates.slice().sort((a,b) => new Date(b.issuedAt) - new Date(a.issuedAt));
   /* Every serial is minted by submit_assessment from the server-side
@@ -4975,10 +6262,10 @@ function adminCertApprovals(){
   const n = function(st){ return all.filter(function(r){ return r.status === st; }).length; };
 
   const cards = '<div class="stat-grid">' +
+    admCard('ಒಟ್ಟು ಕೋರಿಕೆಗಳು', all.length, 'ಎಲ್ಲಾ ಸ್ಥಿತಿಗಳು', 'navy') +
     '<div class="stat gold"><div class="st-label">ಅನುಮೋದನೆ ಬಾಕಿ</div><div class="st-value">' + n('pending') + '</div><div class="st-hint">ನಿರ್ಧಾರಕ್ಕಾಗಿ ಕಾಯುತ್ತಿವೆ</div></div>' +
     '<div class="stat green"><div class="st-label">ಅನುಮೋದಿತ</div><div class="st-value">' + n('approved') + '</div><div class="st-hint">ಪ್ರಮಾಣಪತ್ರ ನೀಡಲಾಗಿದೆ</div></div>' +
     '<div class="stat"><div class="st-label">ತಿರಸ್ಕೃತ</div><div class="st-value">' + n('rejected') + '</div><div class="st-hint">ಕಾರಣ ಸಹಿತ</div></div>' +
-    '<div class="stat navy"><div class="st-label">ತೋರಿಸುತ್ತಿರುವುದು</div><div class="st-value" id="crCount">' + crFiltered().length + '</div><div class="st-hint">ಫಿಲ್ಟರ್ ಅನ್ವಯ</div></div>' +
   '</div>';
 
   const opts = [
@@ -5002,13 +6289,16 @@ function adminCertApprovals(){
     '<tbody id="crRows">' + crRowsHtml() + '</tbody>' +
   '</table></div>';
 
-  return cards +
+  return admHead('ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ', 'ಉತ್ತೀರ್ಣರಾದ ಶಿಬಿರಾರ್ಥಿಯ ಕೋರಿಕೆಯನ್ನು ಪರಿಶೀಲಿಸಿ, ಅನುಮೋದಿಸಿ ಅಥವಾ ಕಾರಣ ಸಹಿತ ತಿರಸ್ಕರಿಸಿ') +
+    cards +
     '<div class="card">' +
-      '<div class="card-head"><div><h2 style="margin:0;">ಪ್ರಮಾಣಪತ್ರ ಅನುಮೋದನೆ</h2>' +
+      '<div class="card-head"><div><h2 style="margin:0;">ಅನುಮೋದನೆ ಕೋರಿಕೆಗಳು</h2>' +
         '<div class="small muted" style="margin-top:4px;">ಉತ್ತೀರ್ಣರಾದ ಶಿಬಿರಾರ್ಥಿ ಸಲ್ಲಿಸಿದ ಕೋರಿಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಅನುಮೋದಿಸಿ ಅಥವಾ ತಿರಸ್ಕರಿಸಿ. ಅನುಮೋದನೆಯ ನಂತರವೇ ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ ನೀಡಲಾಗುತ್ತದೆ.</div></div>' +
+        '<span class="badge blue">ತೋರಿಸುತ್ತಿರುವುದು <b id="crCount">' + crFiltered().length + '</b></span>' +
       '</div>' +
       filters + table +
-    '</div>';
+    '</div>' +
+    admCertListCard();
 }
 
 function crView(id){
@@ -6621,9 +7911,36 @@ document.addEventListener('click', function(e){
       break;
     }
 
+    /* ---------- admin dashboard: six sections ---------- */
+    case 'adm-pre-view': {
+      admPreTestView(el.getAttribute('data-user'), el.getAttribute('data-training'));
+      break;
+    }
+    case 'adm-post-view': {
+      admPostTestView(el.getAttribute('data-id'));
+      break;
+    }
+    case 'adm-fb-view': {
+      admFeedbackView(el.getAttribute('data-id'));
+      break;
+    }
+    case 'adm-cert-view': {
+      admCertRecordView(el.getAttribute('data-id'));
+      break;
+    }
+    case 'adm-analysis-refresh': {
+      ADM.analysis = null;
+      ADM.analysisFor = '';
+      admEnsureAnalysis(true);
+      break;
+    }
+    case 'adm-export-pre': admExportPreTest(); break;
+    case 'adm-export-post': admExportPostTest(); break;
+    case 'adm-export-feedback': admExportFeedback(); break;
+
     /* ---------- admin nav ---------- */
     case 'admin-nav': {
-      state.adminSection = el.getAttribute('data-to') || 'overview';
+      state.adminSection = el.getAttribute('data-to') || 'registrations';
       state.editing = null;
       render();
       window.scrollTo({ top:0, behavior:'smooth' });
@@ -6973,7 +8290,7 @@ document.addEventListener('click', function(e){
             });
           }catch(e){}
           state.editing = null;
-          state.adminSection = 'overview';
+          state.adminSection = 'registrations';
           reloadPortalData();
           toast('ಸ್ಥಳೀಯ ಕ್ಯಾಶೆ ಅಳಿಸಲಾಗಿದೆ.','success');
         },
@@ -8118,79 +9435,6 @@ function regFilteredRows(){
     return hay.indexOf(q) >= 0;
   });
 }
-function regAdminRowsHtml(){
-  const rows = regFilteredRows();
-  if(!rows.length){
-    return '<tr><td colspan="8"><div class="table-empty">ಇನ್ನೂ ಯಾವುದೇ ನೋಂದಣಿ ದಾಖಲಾಗಿಲ್ಲ.</div></td></tr>';
-  }
-  return rows.map(function(r, i){
-    return '<tr>' +
-      '<td>' + (i + 1) + '</td>' +
-      '<td class="td-name">' + esc(r.participantName || '—') + '</td>' +
-      '<td>' + esc(r.kgid || '—') + '</td>' +
-      '<td>' + esc(r.department || '—') + '</td>' +
-      '<td>' + esc(r.trainingTitle || r.trainingId) + '</td>' +
-      '<td>' + esc(regDateTimeText(r.submittedAt) || '—') + '</td>' +
-      '<td>' + preTestBadge(preTestStateFor({ id:r.userId }, r.trainingId)) + '</td>' +
-      '<td><button class="btn btn-ghost btn-sm" data-action="reg-view" data-id="' + esc(r.id) + '">' + ICON.eye + ' ವೀಕ್ಷಿಸಿ</button></td>' +
-    '</tr>';
-  }).join('');
-}
-function adminRegistrations(){
-  if(DB.registrationsAvailable === false){
-    return '<div class="card"><h2>ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ</h2>' +
-      '<div class="form-msg error show" style="margin-top:12px;">ನೋಂದಣಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತಿಲ್ಲ — supabase/migrations/20261127140000_participant_registration.sql ಅನ್ನು ಚಾಲನೆ ಮಾಡಿ, ನಂತರ ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.</div>' +
-      '<p class="muted small" style="margin-top:10px;">ಉಳಿದ ಪೋರ್ಟಲ್ (ತರಬೇತಿ, ಫಲಿತಾಂಶ, ಪ್ರಮಾಣಪತ್ರ, ಹಿಮ್ಮಾಹಿತಿ) ಯಥಾವತ್ತಾಗಿ ಕೆಲಸ ಮಾಡುತ್ತಿದೆ.</p></div>';
-  }
-  const all = regAllRows();
-  const filtered = regFilteredRows();
-  const counts = {};
-  all.forEach(function(r){ counts[r.trainingId] = (counts[r.trainingId] || 0) + 1; });
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const todayCount = all.filter(function(r){ return String(r.submittedAt).slice(0, 10) === todayIso; }).length;
-
-  const cards = '<div class="stat-grid">' +
-    '<div class="stat navy"><div class="st-label">ಒಟ್ಟು ನೋಂದಣಿಗಳು</div><div class="st-value">' + all.length + '</div><div class="st-hint">ಎಲ್ಲಾ ತರಬೇತಿಗಳು</div></div>' +
-    '<div class="stat gold"><div class="st-label">ತರಬೇತಿಗಳು</div><div class="st-value">' + Object.keys(counts).length + '</div><div class="st-hint">ನೋಂದಣಿ ಇರುವ ತರಬೇತಿಗಳು</div></div>' +
-    '<div class="stat green"><div class="st-label">ಇಂದಿನ ನೋಂದಣಿ</div><div class="st-value">' + todayCount + '</div><div class="st-hint">ಇಂದು ಸಲ್ಲಿಸಿದವು</div></div>' +
-    '<div class="stat"><div class="st-label">ತೋರಿಸುತ್ತಿರುವುದು</div><div class="st-value" id="regAdminCount">' + filtered.length + '</div><div class="st-hint">ಫಿಲ್ಟರ್ ಅನ್ವಯ</div></div>' +
-  '</div>';
-
-  const trainingOpts = (DB.trainings || []).slice().map(function(t){
-    const n = counts[t.id] || 0;
-    return '<option value="' + esc(t.id) + '"' + (REG_STATE.adminTraining === t.id ? ' selected' : '') + '>' +
-      esc(t.title || t.id) + ' (' + n + ')</option>';
-  }).join('');
-
-  const filters = '<div class="reg-filter">' +
-    '<div class="rf"><label class="rg-label" for="regAdminQuery">ಹೆಸರು / ಕೆ.ಜಿ.ಐ.ಡಿ / ಮೊಬೈಲ್ ಹುಡುಕಿ</label>' +
-      '<input type="text" id="regAdminQuery" value="' + esc(REG_STATE.adminQuery) + '" placeholder="ಉದಾ: ರಮೇಶ್ ಅಥವಾ 1234567890"></div>' +
-    '<div class="rf"><label class="rg-label" for="regAdminTraining">ತರಬೇತಿ</label>' +
-      '<select id="regAdminTraining"><option value="">ಎಲ್ಲಾ ತರಬೇತಿಗಳು</option>' + trainingOpts + '</select></div>' +
-    '<div><button class="btn btn-primary" data-action="reg-export-xlsx">' + ICON.print +
-      ' <span id="regAdminExportLabel">Excel ಡೌನ್‌ಲೋಡ್ (' + filtered.length + ')</span></button></div>' +
-  '</div>';
-
-  const table = '<div class="table-wrap"><table class="data">' +
-    '<thead><tr><th>ಕ್ರ.ಸಂ</th><th>ಹೆಸರು</th><th>ಕೆ.ಜಿ.ಐ.ಡಿ</th><th>ಇಲಾಖೆ</th><th>ತರಬೇತಿ</th><th>ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ</th><th>ಪೂರ್ವ ಪರೀಕ್ಷೆ</th><th></th></tr></thead>' +
-    '<tbody id="regAdminRows">' + regAdminRowsHtml() + '</tbody>' +
-  '</table></div>';
-
-  const perTraining = Object.keys(counts).length ? '<div class="card card-soft" style="margin-top:16px;">' +
-    '<div class="small muted" style="margin-bottom:8px;">ತರಬೇತಿ ಪ್ರಕಾರ ಎಣಿಕೆ</div>' +
-    Object.keys(counts).map(function(tid){
-      const t = getTraining(tid);
-      return '<div class="del-row"><span class="del-txt">' + esc(t ? t.title : tid) + '</span><span class="badge blue">' + counts[tid] + '</span></div>';
-    }).join('') + '</div>' : '';
-
-  return cards +
-    '<div class="card">' +
-      '<div class="card-head"><div><h2 style="margin:0;">ನೋಂದಣಿ ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ</h2>' +
-        '<div class="small muted" style="margin-top:4px;">ಪ್ರತಿ ಶಿಕ್ಷಣಾರ್ಥಿಯೂ ಒಮ್ಮೆ ಮಾತ್ರ ನೋಂದಣಿ ಮಾಡುತ್ತಾರೆ; ಮರುಬಾರಿ ಸಲ್ಲಿಸಿದರೆ ಇದೇ ದಾಖಲೆ ನವೀಕರಣಗೊಳ್ಳುತ್ತದೆ.</div></div>' +
-      '</div>' +
-      filters + table + perTraining + pendingPreTestsCard() +
-    '</div>';
-}
 /* what the Principal needs to know about the pre-test itself, plus the
    one action that reopens a paper (a retake of a finished one, or a stuck
    attempt): the answers stay in the registration record */
@@ -8578,7 +9822,7 @@ function bindRegistrationInputs(){
   if(ft){
     ft.addEventListener('change', function(){
       REG_STATE.adminTraining = ft.value;
-      regPaintAdminRows();
+      render();
     });
   }
 }

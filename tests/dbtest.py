@@ -472,5 +472,45 @@ cur.execute("select count(*) from pg_policies where tablename='submissions' "
             " and policyname='submissions_select_own_or_admin'")
 check(cur.fetchone()[0] == 1, 'the submissions read policy is untouched')
 
+# ---------------------------------------------------------------- admin analytics (answer key)
+cur.execute("select p.prosecdef, has_function_privilege('anon', p.oid, 'execute'), "
+            "       has_function_privilege('authenticated', p.oid, 'execute') "
+            "  from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
+            " where n.nspname = 'public' and p.proname = 'admin_post_test_analysis'")
+row = cur.fetchone()
+check(row is not None, 'the question-level analysis RPC exists')
+check(bool(row) and row[0] is True, 'it is security definer (the key stays behind one doorway)')
+check(bool(row) and row[1] is False, 'anon cannot execute it at all')
+check(bool(row) and row[2] is True, 'a signed-in account may ask; the function itself decides who gets an answer')
+
+as_role(STU)
+expect_error('a participant cannot read the answer-key analysis',
+             "select public.admin_post_test_analysis('t_ksr')", (), 'not-admin')
+cur.execute("reset role")
+
+as_role(ADMIN)
+cur.execute("select public.admin_post_test_analysis('t_ksr')")
+data = cur.fetchone()[0]
+check(data['training_id'] == 't_ksr', 'the analysis names the training', data.get('training_id'))
+check(len(data['questions']) == 2, 'it returns every question of the paper', len(data['questions']))
+q1 = data['questions'][0]
+check(q1['id'] == 'q1' and q1['correct'] == 1, 'the correct option is returned to the administrator', q1.get('correct'))
+check(sum(q1['counts']) == q1['answered'], 'the option counts add up to the answered papers',
+      (q1['counts'], q1['answered']))
+check(q1['counts'][1] == q1['correctCount'], 'the correct-answer count matches the correct option',
+      (q1['counts'], q1['correctCount']))
+check(data['submissions'] >= 2, 'every submitted paper is counted', data['submissions'])
+cur.execute("select public.admin_post_test_analysis('t_old')")
+empty = cur.fetchone()[0]
+check(empty['submissions'] == 0 and empty['questions'] == [], 'a training with no papers returns an empty analysis')
+expect_error('an unknown training is refused',
+             "select public.admin_post_test_analysis('nope')", (), 'training-not-found')
+cur.execute("reset role")
+
+as_role(ADMIN)
+expect_error('not even an administrator session can read the key table directly',
+             "select * from private.training_answer_keys", (), 'permission denied')
+cur.execute("reset role")
+
 print('\n' + ('DB OK' if not fails else 'DB FAILED: ' + ', '.join(fails)))
 sys.exit(1 if fails else 0)

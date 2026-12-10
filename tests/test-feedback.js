@@ -305,6 +305,42 @@ async function reRender(t){
   ok(t.$('.modal-overlay').textContent.indexOf('ಪ್ರಾಯೋಗಿಕಾತ್ಮಕ') > -1, 'its single stored answer is shown');
   t.dom.window.close();
 
+  console.log('\nJ. The options offered are positive or neutral only');
+  t = await boot(dataFor(), { uid: STUDENT.id, email: STUDENT.email, fullName: STUDENT.official_name });
+  await t.waitFor(() => t.$('.app-shell'));
+  await openFeedback(t);
+  const pills = Array.from(new Set(t.$$('[data-p1rate="b1"]').map(e => e.value)));
+  eq(pills.join(','), 'ಅತ್ಯುತ್ತಮ,ಅತಿ ಉತ್ತಮ,ಉತ್ತಮ,ಸಾಧಾರಣ', 'the form offers four positive options');
+  ok(pills.indexOf('ಅತೃಪ್ತಿಕರ') === -1, 'the old negative option is no longer offered');
+  ok(!pills.some(p => /ಕೆಟ್ಟ|ಅತೃಪ್ತಿ|ಕಳಪೆ/.test(p)), 'no negative wording is left in the form');
+  t.dom.window.close();
+
+  console.log('\nK. A historic negative answer is still shown, never rewritten');
+  const NEG = {
+    id: 'u-neg', email: 'sudha@example.com', official_name: 'ಸುಜಾತಾ ಕೆ', kgid: '2',
+    designation: 'ಲೇಖಕರು', department: 'ಶಿಕ್ಷಣ ಇಲಾಖೆ', role: 'student', status: 'approved',
+    created_at: '2026-11-01T00:00:00Z'
+  };
+  const legacyNegative = {
+    id: 'sub-neg', student_id: NEG.id, training_id: TRAINING.id, training_title: TRAINING.title,
+    official_name: 'ಸುಜಾತಾ ಕೆ', kgid: '2', email: NEG.email, designation: 'ಲೇಖಕರು',
+    answers: {}, submitted_at: '2026-11-20T10:00:00Z',
+    feedback: { ratings: { b1: 'ಅತೃಪ್ತಿಕರ' }, answers: { q_text: 'ಹಿಂದಿನ ಅಭಿಪ್ರಾಯ' } },
+    correct_count: 0, wrong_count: 1, total_marks: 1, marks_obtained: 0, percentage: 0,
+    passing_percent: 70, pass_status: false
+  };
+  t = await boot(dataFor({ profiles: [clone(ADMIN), clone(NEG)], submissions: [legacyNegative] }),
+                 { uid: ADMIN.id, email: ADMIN.email });
+  await t.waitFor(() => t.$('.app-shell'));
+  t.click(t.$('[data-action="admin-nav"][data-to="feedback"]'));
+  await t.settle(60);
+  ok(t.$('.app-shell').textContent.indexOf('ಅತೃಪ್ತಿಕರ') > -1,
+     'the historical answer keeps its own label on the administrator screen');
+  ok(t.$('.adm-legend').textContent.indexOf('100%') > -1, 'and it is counted in the distribution');
+  eq(t.fake.tables.submissions[0].feedback.ratings.b1, 'ಅತೃಪ್ತಿಕರ',
+     'the stored answer was not rewritten');
+  t.dom.window.close();
+
   done();
 })().catch(err => {
   console.error('\nTEST CRASH', (err && err.stack) || err);

@@ -355,6 +355,34 @@ function makeFake(db, opts){
             return { data: row, error: null };
           }
 
+          /* ------------------------------- admin post-test analysis (admin only) */
+          if(name === 'admin_post_test_analysis'){
+            if(!isAdmin()) return rpcError('not-admin', '42501');
+            const t = (tables.trainings || []).filter(function(x){ return x.id === args.p_training_id; })[0];
+            if(!t) return rpcError('training-not-found', '23503');
+            const subs = (tables.submissions || []).filter(function(x){ return x.training_id === args.p_training_id; });
+            const qs = (tables.training_questions || [])
+              .filter(function(q){ return q.training_id === args.p_training_id; })
+              .sort(function(a, b){ return a.position - b.position; });
+            const keyRow = (tables.answer_keys || []).filter(function(k){ return k.training_id === args.p_training_id; })[0];
+            const key = (keyRow && keyRow.answer_key) || {};
+            const questions = qs.map(function(q){
+              const options = q.options || [];
+              const counts = options.map(function(o, oi){
+                return subs.filter(function(s){ return String((s.answers || {})[q.id]) === String(oi); }).length;
+              });
+              const correct = key[q.id] === undefined || key[q.id] === null ? null : Number(key[q.id]);
+              return {
+                id: q.id, position: q.position, text: q.text, options: options, marks: q.marks || 1,
+                correct: correct,
+                answered: counts.reduce(function(a, b){ return a + b; }, 0),
+                counts: counts,
+                correctCount: correct === null ? 0 : (counts[correct] || 0)
+              };
+            });
+            return { data: { training_id: args.p_training_id, submissions: subs.length, questions: questions }, error: null };
+          }
+
           return rpcError('unknown-rpc:' + name);
         }).then(onOk, onErr);
       },
