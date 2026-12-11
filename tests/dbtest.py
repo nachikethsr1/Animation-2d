@@ -83,18 +83,38 @@ cur.execute("""insert into auth.users (id,email,raw_user_meta_data) values
   (STU, STU2, ADMIN, FAIL, BF1, BF2, OLDADM))
 cur.execute("select count(*) from public.profiles")
 check(cur.fetchone()[0] == 7, 'sign-up trigger still creates one profile per account')
-cur.execute("select role from public.profiles where id=%s", (OLDADM,))
-check(cur.fetchone()[0] == 'student', 'the previous administrator address is now an ordinary account')
+# the live project already has these profiles, so the migration must fix the
+# rows that exist (dbtest creates them from auth.users, i.e. after the SQL ran)
+cur.execute("update public.profiles set role='student', official_name='ಹಿಂದಿನ ಹೆಸರು' where id=%s", (OLDADM,))
+cur.execute("update public.profiles set official_name='ಹಿಂದಿನ ಹೆಸರು' where id=%s", (ADMIN,))
+cur.execute(io.open(MIG[-1], encoding='utf-8').read())
+cur.execute("select role, official_name, status from public.profiles where id=%s", (OLDADM,))
+row = cur.fetchone()
+check(row[0] == 'admin', 'savithakh80@gmail.com is an administrator again', row)
+check(row[1] == 'Savitha kh', 'and carries the printed administrator name', row)
+check(row[2] == 'approved', 'and is approved', row)
 cur.execute("select count(*) from public.profiles where role='admin'")
-check(cur.fetchone()[0] == 1, 'exactly one administrator remains')
+check(cur.fetchone()[0] == 2, 'both institute addresses are administrators')
+# the sign-up trigger itself promotes the second address, not just this update
+NEWADM = '88888888-8888-8888-8888-888888888888'
+cur.execute("insert into auth.users (id,email,raw_user_meta_data) values "
+            "(%s,'savithakh80@gmail.com','{\"name\":\"ಹೊಸ ನಿರ್ವಾಹಕ\"}')", (NEWADM,))
+cur.execute("select role, status from public.profiles where id=%s", (NEWADM,))
+check(cur.fetchone() == ('admin', 'approved'),
+      'a fresh sign-in with that address is created as an administrator')
+cur.execute("delete from public.profiles where id=%s", (NEWADM,))
+cur.execute("delete from auth.users where id=%s", (NEWADM,))
 cur.execute("update public.profiles set status='approved', official_name='', kgid='' "
             "where id in (%s,%s,%s,%s,%s)", (STU, STU2, FAIL, BF1, BF2))
 cur.execute("update public.profiles set status='approved' where id=%s", (ADMIN,))
 cur.execute("select role,status,email from public.profiles where id=%s", (ADMIN,))
 check(cur.fetchone() == ('admin', 'approved', 'dtiblrurban@gmail.com'),
       'dtiblrurban@gmail.com becomes the approved administrator')
-cur.execute("select email from public.profiles where role='admin'")
-check(cur.fetchone()[0] == 'dtiblrurban@gmail.com', 'no other address is an administrator')
+cur.execute("select email from public.profiles where role='admin' order by email")
+check([r[0] for r in cur.fetchall()] == ['dtiblrurban@gmail.com', 'savithakh80@gmail.com'],
+      'exactly the two institute addresses are administrators')
+cur.execute("select official_name from public.profiles where id=%s", (ADMIN,))
+check(cur.fetchone()[0] == 'Savitha kh', 'the first administrator prints the same name')
 
 cur.execute("""insert into public.trainings (id,title,date,published,archived) values
  ('t_ksr','ಕ.ನಾ.ಸೇ ನಿ 1957 – ಸೇವಾ ಸೌಲಭ್ಯಗಳು','19-11-2026 – 21-11-2026',true,false),

@@ -171,6 +171,8 @@ async function openCertStage(t){
   const paper = t.$('.cert-wrap').textContent;
   ok(paper.indexOf('ರಮೇಶ್ ಎಂ') > -1, 'the certificate carries the participant name');
   ok(paper.indexOf('DTI-BNG-2026-0001') > -1, 'the certificate carries the minted serial');
+  eq(t.$('.cert-sign .sig-name').textContent.trim(), 'Savitha kh',
+     'the certificate is signed by the administrator Savitha kh');
   ok(!!t.$('[data-action="print-cert"]'), 'the download / print button is offered');
   ok(t.$('[data-action="print-cert"]').textContent.indexOf('ಪ್ರಮಾಣಪತ್ರ') > -1, 'the button is labelled as the certificate download');
   t.dom.window.close();

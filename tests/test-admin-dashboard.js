@@ -159,6 +159,10 @@ async function openSection(t, key) {
   ok(!!t.$('[data-action="admin-nav"][data-to="trainings"]'), 'the training editor is still reachable');
   ok(!!t.$('[data-action="admin-nav"][data-to="settings"]'), 'settings are still reachable');
   ok(t.$('.app-shell').textContent.indexOf('ನೋಂದಣಿ') > -1, 'the dashboard opens on Registration');
+  eq(t.$('.uc-name').textContent.trim(), 'Savitha kh',
+     'the top bar names the administrator Savitha kh (the profile row says something else)');
+  eq(t.$('.su-name').textContent.trim(), 'Savitha kh', 'and so does the sidebar card');
+  eq(t.$('.uc-name').textContent.trim() === 'Siddaraju B', false, 'the stored profile name is not printed');
   ok(!!t.$('[data-action="open-sidebar"]') || !!t.$('#sidebar'), 'the existing three-line navigation is kept');
 
   console.log('\nB. Registration — counts, search, detail, export');
@@ -417,12 +421,28 @@ async function openSection(t, key) {
      'the feedback section says there is no feedback yet');
   t.dom.window.close();
 
-  console.log('\nJ. Participants get none of this');
+  console.log('\nJ. The second admin address signs in as the same administrator');
+  const SECOND_ADMIN = {
+    id: 'u-adm2', email: 'savithakh80@gmail.com', official_name: 'savitha kh', kgid: '', designation: '',
+    department: 'ಡಿ.ಟಿ.ಐ', role: 'admin', status: 'approved', created_at: '2026-11-01T00:00:00Z'
+  };
+  t = await boot(dataFor({ profiles: [clone(SECOND_ADMIN), clone(U1)] }),
+                 { uid: SECOND_ADMIN.id, email: SECOND_ADMIN.email });
+  await t.waitFor(() => t.$('.app-shell'));
+  ok(!!t.$('[data-action="admin-nav"][data-to="registrations"]'), 'savithakh80@gmail.com reaches the admin dashboard');
+  eq(t.$('.uc-name').textContent.trim(), 'Savitha kh', 'the name is exactly Savitha kh, whatever the row says');
+  eq(t.$('.su-name').textContent.trim(), 'Savitha kh', 'the sidebar agrees');
+  ok(t.$('.app-shell').textContent.indexOf('ಪ್ರಾಂಶುಪಾಲರು') > -1, 'the role still reads ಪ್ರಾಂಶುಪಾಲರು');
+  t.dom.window.close();
+
+  console.log('\nK. Participants get none of this');
   t = await boot(dataFor(), { uid: U1.id, email: U1.email, fullName: U1.official_name });
   await t.settle(300);
   ok(!t.$('[data-action="admin-nav"]'), 'a student has no admin navigation');
   ok(!t.$('.sidebar'), 'and no admin sidebar at all');
   ok(!t.$('#admAnalysis') && !t.$('#regAdminRows'), 'no admin table leaks into the student screens');
+  ok(!t.$('.uc-name') || t.$('.uc-name').textContent.trim() !== 'Savitha kh',
+     'a participant never sees the administrator name in their own chip');
   t.dom.window.close();
 
   done();

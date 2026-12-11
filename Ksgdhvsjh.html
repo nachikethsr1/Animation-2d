@@ -1390,7 +1390,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-10 · admin dashboard: six sections in workflow order';
+const APP_BUILD = '2026-12-11 · two admin accounts, administrator always Savitha kh';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -1686,14 +1686,18 @@ function authIsAdmin(){
 function authIsApproved(){
   return !!(AUTH.profile && AUTH.profile.status === 'approved');
 }
-/* the principal signs the certificate and is named in the settings page; the
-   name comes from the administrator's own profile, so changing the account
-   never leaves a stale name behind */
-const PRINCIPAL_FALLBACK_NAME = 'Siddaraju B';
-function principalName(){
-  const p = AUTH.profile;
-  if(p && p.role === 'admin' && str(p.official_name).trim()) return str(p.official_name).trim();
-  return PRINCIPAL_FALLBACK_NAME;
+/* The institute has one administrator — ಪ್ರಾಂಶುಪಾಲರು — and one printed name.
+   It is the same name on the certificate signature, in the settings page and
+   in the admin header, whichever of the institute's admin accounts is signed
+   in (and for a participant reading their own certificate, where no admin
+   profile is loaded at all). */
+const PRINCIPAL_NAME = 'Savitha kh';
+function principalName(){ return PRINCIPAL_NAME; }
+/* what the shell prints for the signed-in account: the administrator always
+   reads as the Principal, a participant reads as themselves */
+function userDisplayName(u){
+  if(u && u.role === 'admin') return PRINCIPAL_NAME;
+  return (u && u.name) || '';
 }
 
 /* ---- profiles row -> the user shape the views already use ---- */
@@ -4327,19 +4331,19 @@ function sidebarBrand(){
 }
 
 function sidebarUserCard(u){
-  const initial = (u.name || '?').trim().charAt(0).toUpperCase();
+  const initial = (userDisplayName(u) || '?').trim().charAt(0).toUpperCase();
   const role = u.role === 'admin'
     ? (u.designation || 'ಪ್ರಾಂಶುಪಾಲರು')
     : 'ಶಿಬಿರಾರ್ಥಿ (Student)';
   return '<div class="sb-user">' +
-      '<div class="su-name">' + esc(u.name) + '</div>' +
+      '<div class="su-name">' + esc(userDisplayName(u)) + '</div>' +
       '<div class="su-role">' + esc(role) + '</div>' +
     '</div>' +
     '<button type="button" class="sb-logout" data-action="logout">' + ICON.logout + '<span>ಲಾಗ್ ಔಟ್</span></button>';
 }
 
 function topbar(title, sub, u){
-  const initial = (u.name || '?').trim().charAt(0).toUpperCase();
+  const initial = (userDisplayName(u) || '?').trim().charAt(0).toUpperCase();
   const isAdmin = u.role === 'admin';
   return '<header class="topbar">' +
       '<button type="button" class="icon-btn only-mobile" data-action="open-sidebar" aria-label="ಮೆನು">' + ICON.menu + '</button>' +
@@ -4351,7 +4355,7 @@ function topbar(title, sub, u){
       '<div class="user-chip">' +
         '<div class="avatar' + (isAdmin ? ' admin' : '') + '">' + esc(initial) + '</div>' +
         '<div>' +
-          '<div class="uc-name">' + esc(u.name) + '</div>' +
+          '<div class="uc-name">' + esc(userDisplayName(u)) + '</div>' +
           '<div class="uc-role">' + esc(isAdmin ? 'ಪ್ರಾಂಶುಪಾಲರು' : 'ಶಿಬಿರಾರ್ಥಿ') + '</div>' +
         '</div>' +
       '</div>' +

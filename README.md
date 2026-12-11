@@ -177,12 +177,16 @@ There is no approval step. A Google sign-in creates a `profiles` row with
 `20261127083858_auto_approve_new_signups.sql`), the student fills in name / KGID /
 designation / department on the first visit, and the portal opens immediately.
 
-Only `dtiblrurban@gmail.com` is promoted to the `admin` role by
-`handle_new_user()`; every other Google account signs up as a student. The
-address is defined in one place — `20261127170000_admin_email.sql` replaced
-`savithakh80@gmail.com` (that account, if it exists, is now an ordinary
-student; the previous admin steps down only once a profile for the new address
-exists, so the portal is never left without an administrator).
+Two institute addresses are promoted to the `admin` role by
+`handle_new_user()`: **`dtiblrurban@gmail.com`** and **`savithakh80@gmail.com`**
+(`20261211120000_second_admin.sql`). Every other Google account signs up as a
+student. The list is defined in one place — inside `handle_new_user()` — so a
+re-created login is still an administrator.
+
+The administrator is **always printed as “Savitha kh”**, whichever of the two
+accounts is signed in: the admin header and sidebar (`userDisplayName()`), the
+settings page and the certificate signature (`principalName()`) all use that one
+name. Both admin profile rows carry it too, so the account list agrees.
 
 The administrator keeps a kill switch instead: **Admin → Student accounts** can
 disable an account (`status = 'disabled'`) and re-enable it. A disabled account is
