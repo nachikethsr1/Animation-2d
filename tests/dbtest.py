@@ -1,0 +1,536 @@
+"""Applies every migration to a throw-away PostgreSQL cluster and drives the
+registration + certificate-approval RPCs through real RLS and real roles.
+Run: python3 tests/dbtest.py"""
+import glob, io, json, os, sys
+import psycopg, pgserver
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MIG = sorted(glob.glob(os.path.join(REPO, 'supabase/migrations/*.sql')))
+fails = []
+def check(cond, label, detail=''):
+    print(('  PASS  ' if cond else '  FAIL  ') + label + ('' if cond or not detail else '  [' + str(detail) + ']'))
+    if not cond: fails.append(label)
+
+srv = pgserver.get_server('/tmp/pgdata', cleanup_mode=None)
+root = psycopg.connect(srv.get_uri(), autocommit=True)
+root.execute("select pg_terminate_backend(pid) from pg_stat_activity where datname='dti_test' and pid<>pg_backend_pid()")
+root.execute("drop database if exists dti_test")
+root.execute("create database dti_test")
+root.close()
+cur = psycopg.connect(srv.get_uri().replace('/postgres?', '/dti_test?'), autocommit=True).cursor()
+
+cur.execute("""
+create schema if not exists auth;
+create table auth.users (id uuid primary key default gen_random_uuid(), email text,
+  raw_user_meta_data jsonb default '{}'::jsonb, created_at timestamptz default now());
+create or replace function auth.uid() returns uuid language sql stable as
+  $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+create or replace function auth.role() returns text language sql stable as $$ select current_user::text $$;
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin noinherit; end if;
+  if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin noinherit; end if;
+  if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin noinherit bypassrls; end if;
+end $$;
+grant usage on schema auth to anon, authenticated;
+create schema if not exists storage;
+create table storage.buckets (id text primary key, name text, public boolean default false,
+  file_size_limit bigint, allowed_mime_types text[], created_at timestamptz default now());
+create table storage.objects (id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets(id), name text, owner uuid,
+  metadata jsonb default '{}'::jsonb, created_at timestamptz default now());
+alter table storage.objects enable row level security;
+grant usage on schema public to anon, authenticated;
+""")
+MIG_STATE = [m for m in MIG if os.path.basename(m).startswith('20261127160000')]
+MIG_REST  = [m for m in MIG if m not in MIG_STATE]
+for path in MIG_REST:
+    cur.execute(io.open(path, encoding='utf-8').read())
+print('applied %d migrations (the pre-test state migration is held back so the '
+      'backfill can run against rows that already existed)' % len(MIG_REST))
+
+def as_role(uid, role='authenticated'):
+    cur.execute("reset role")
+    cur.execute("select set_config('test.uid', %s, false)", (str(uid) if uid else '',))
+    cur.execute("set role " + role)
+
+def expect_error(label, sql, params, needle):
+    try:
+        cur.execute(sql, params)
+        check(False, label, 'no error raised')
+    except psycopg.errors.Error as e:
+        check(needle in str(e), label, str(e)[:110])
+
+# ---------------------------------------------------------------- fixtures
+ADMIN = '33333333-3333-3333-3333-333333333333'
+STU   = '11111111-1111-1111-1111-111111111111'
+STU2  = '22222222-2222-2222-2222-222222222222'
+FAIL  = '44444444-4444-4444-4444-444444444444'
+BF1   = '55555555-5555-5555-5555-555555555551'
+BF2   = '55555555-5555-5555-5555-555555555552'
+OLDADM = '77777777-7777-7777-7777-777777777777'
+MULTI = '88888888-8888-8888-8888-888888888888'
+STU3  = '66666666-6666-6666-6666-666666666663'
+STU4  = '66666666-6666-6666-6666-666666666664'
+
+cur.execute("""insert into auth.users (id,email,raw_user_meta_data) values
+ (%s,'ravi@example.com','{"name":"ರಮೇಶ್ ಎಂ"}'),
+ (%s,'sudha@example.com','{"name":"ಸುಜಾತಾ ಕೆ"}'),
+ (%s,'dtiblrurban@gmail.com','{"name":"ನಿರ್ವಾಹಕ"}'),
+ (%s,'fail@example.com','{"name":"ಅನುತ್ತೀರ್ಣ"}'),
+ (%s,'bf1@example.com','{"name":"ಹಿಂದಿನ ಒಂದು"}'),
+ (%s,'bf2@example.com','{"name":"ಹಿಂದಿನ ಎರಡು"}'),
+ (%s,'savithakh80@gmail.com','{"name":"ಹಿಂದಿನ ನಿರ್ವಾಹಕ"}')""",
+  (STU, STU2, ADMIN, FAIL, BF1, BF2, OLDADM))
+cur.execute("select count(*) from public.profiles")
+check(cur.fetchone()[0] == 7, 'sign-up trigger still creates one profile per account')
+# the live project already has these profiles, so the migration must fix the
+# rows that exist (dbtest creates them from auth.users, i.e. after the SQL ran)
+cur.execute("update public.profiles set role='student', official_name='ಹಿಂದಿನ ಹೆಸರು' where id=%s", (OLDADM,))
+cur.execute("update public.profiles set official_name='ಹಿಂದಿನ ಹೆಸರು' where id=%s", (ADMIN,))
+cur.execute(io.open(MIG[-1], encoding='utf-8').read())
+cur.execute("select role, official_name, status from public.profiles where id=%s", (OLDADM,))
+row = cur.fetchone()
+check(row[0] == 'admin', 'savithakh80@gmail.com is an administrator again', row)
+check(row[1] == 'Savitha kh', 'and carries the printed administrator name', row)
+check(row[2] == 'approved', 'and is approved', row)
+cur.execute("select count(*) from public.profiles where role='admin'")
+check(cur.fetchone()[0] == 2, 'both institute addresses are administrators')
+# the sign-up trigger itself promotes the second address, not just this update
+NEWADM = '88888888-8888-8888-8888-888888888888'
+cur.execute("insert into auth.users (id,email,raw_user_meta_data) values "
+            "(%s,'savithakh80@gmail.com','{\"name\":\"ಹೊಸ ನಿರ್ವಾಹಕ\"}')", (NEWADM,))
+cur.execute("select role, status from public.profiles where id=%s", (NEWADM,))
+check(cur.fetchone() == ('admin', 'approved'),
+      'a fresh sign-in with that address is created as an administrator')
+cur.execute("delete from public.profiles where id=%s", (NEWADM,))
+cur.execute("delete from auth.users where id=%s", (NEWADM,))
+cur.execute("update public.profiles set status='approved', official_name='', kgid='' "
+            "where id in (%s,%s,%s,%s,%s)", (STU, STU2, FAIL, BF1, BF2))
+cur.execute("update public.profiles set status='approved' where id=%s", (ADMIN,))
+cur.execute("select role,status,email from public.profiles where id=%s", (ADMIN,))
+check(cur.fetchone() == ('admin', 'approved', 'dtiblrurban@gmail.com'),
+      'dtiblrurban@gmail.com becomes the approved administrator')
+cur.execute("select email from public.profiles where role='admin' order by email")
+check([r[0] for r in cur.fetchall()] == ['dtiblrurban@gmail.com', 'savithakh80@gmail.com'],
+      'exactly the two institute addresses are administrators')
+cur.execute("select official_name from public.profiles where id=%s", (ADMIN,))
+check(cur.fetchone()[0] == 'Savitha kh', 'the first administrator prints the same name')
+
+cur.execute("""insert into public.trainings (id,title,date,published,archived) values
+ ('t_ksr','ಕ.ನಾ.ಸೇ ನಿ 1957 – ಸೇವಾ ಸೌಲಭ್ಯಗಳು','19-11-2026 – 21-11-2026',true,false),
+ ('t_old','ಹಳೆಯ ತರಬೇತಿ','01-10-2026 – 02-10-2026',true,true)""")
+# ---------------------------------------------------------------- backfill fixture
+FULL_PAPER = json.dumps([{'qid': 'pq%d' % i, 'optionId': 'c', 'optionText': 'ಇ) x'} for i in range(1, 11)],
+                        ensure_ascii=False)
+PARTIAL_PAPER = json.dumps([{'qid': 'pq1', 'optionId': 'c', 'optionText': 'ಇ) x'}], ensure_ascii=False)
+cur.execute("""insert into public.participant_registrations
+    (user_id, training_id, participant_name, account_email, pre_assessment, submitted_at, updated_at)
+  values (%s,'t_ksr','ಹಿಂದಿನ ಒಂದು','bf1@example.com', %s::jsonb, '2026-11-20 08:15:00+00', '2026-11-20 08:15:00+00'),
+         (%s,'t_ksr','ಹಿಂದಿನ ಎರಡು','bf2@example.com', %s::jsonb, '2026-11-21 09:00:00+00', '2026-11-21 09:00:00+00')""",
+  (BF1, FULL_PAPER, BF2, PARTIAL_PAPER))
+
+for path in MIG_STATE:
+    cur.execute(io.open(path, encoding='utf-8').read())
+print('applied the pre-test state migration over two pre-existing registrations')
+
+cur.execute("select status, completed_at, draft from public.pre_test_attempts where user_id=%s", (BF1,))
+row = cur.fetchone()
+check(row is not None and row[0] == 'completed', 'an existing registration with a complete paper is backfilled as completed')
+check(row[1] is not None and str(row[1])[:10] == '2026-11-20', 'with its original submission time', row[1])
+cur.execute("select status, completed_at from public.pre_test_attempts where user_id=%s", (BF2,))
+row = cur.fetchone()
+check(row[0] == 'in_progress' and row[1] is None, 'an existing registration without a complete paper is backfilled as in_progress')
+
+cur.execute("""insert into public.training_questions (training_id,id,position,text,options,marks) values
+ ('t_ksr','q1',1,'ಪ್ರಶ್ನೆ ಒಂದು','["ಅ","ಆ","ಇ","ಈ"]'::jsonb,1),
+ ('t_ksr','q2',2,'ಪ್ರಶ್ನೆ ಎರಡು','["ಅ","ಆ","ಇ","ಈ"]'::jsonb,1)""")
+as_role(ADMIN)
+cur.execute("select public.admin_save_answer_key('t_ksr', '{\"q1\":\"1\",\"q2\":\"2\"}'::jsonb)")
+cur.execute("reset role")
+cur.execute("select count(*) from public.training_questions")
+check(cur.fetchone()[0] == 2, 'two questions on the test training')
+
+# ---------------------------------------------------------------- registration (regression)
+REG = json.dumps({
+  "participant_name": " ರಮೇಶ್ ಎಂ ", "designation": "ಲೇಖಕರು", "designation_grade": "ಬಿ",
+  "qualification": "ಬಿ.ಎ.", "gender": "ಗಂಡು", "caste_category": "ಸಾಮಾನ್ಯ",
+  "department": "ಅರಣ್ಯ ಇಲಾಖೆ", "mobile": "9876543210", "personal_email": "  Ramesh@Example.com ",
+  "attendance_date": "2026-11-19", "attendance_time": "ಪೂರ್ವಾಹ್ನ",
+  "service_join_date": "2010-06-01", "kgid": "0012345678", "appointment_type": "ನೇರ",
+  "office_address": "ಬೆಂಗಳೂರು", "office_phone": "08023456789", "office_email": "Office@Example.com",
+  "previous_training": "ಇಲ್ಲ",
+  "pre_assessment": [{"qid": "pq1", "question": "ಪ್ರಶ್ನೆ", "position": 1, "marks": 1,
+                      "optionId": "c", "optionText": "ಇ) ನಿಯಮ 113"}],
+  "pre_test_version": 1}, ensure_ascii=False)
+
+as_role(STU)
+cur.execute("select public.submit_participant_registration('t_ksr', %s::jsonb)", (REG,))
+r1 = cur.fetchone()[0]
+check(r1['participant_name'] == 'ರಮೇಶ್ ಎಂ' and r1['kgid'] == '0012345678', 'registration still trims and stores the record')
+cur.execute("select count(*) from public.participant_registrations")
+check(cur.fetchone()[0] == 1, 'one registration row for one submission')
+check(len(cur.execute("select 1 from pg_policies where tablename='participant_registrations'").fetchall()) == 4,
+      'the registration table still has its four policies')
+
+# ---------------------------------------------------------------- certificates are not minted at submit
+as_role(STU)
+qids = ['q1', 'q2']
+cur.execute("select public.submit_assessment('t_ksr', %s::jsonb, '{}'::jsonb, 'ರಮೇಶ್ ಎಂ', '0012345678', 'ravi@example.com')",
+            (json.dumps({qids[0]: '1', qids[1]: '2'}),))
+res = cur.fetchone()[0]
+check(res['passed'] is True and res['percentage'] == 100, 'marking still scores the paper', res)
+check(res['certificate_serial'] is None, 'no serial is minted by submit_assessment any more')
+cur.execute("reset role")
+cur.execute("select count(*) from public.certificates")
+check(cur.fetchone()[0] == 0, 'a passed participant owns no certificate before approval')
+cur.execute("select certificate_serial from public.submissions where student_id=%s", (STU,))
+check(cur.fetchone()[0] is None, 'the submission carries no certificate number yet')
+
+# a failing submission for the other student
+as_role(FAIL)
+cur.execute("select public.submit_assessment('t_ksr', %s::jsonb, '{}'::jsonb, 'ಅನುತ್ತೀರ್ಣ', '555', 'fail@example.com')",
+            (json.dumps({qids[0]: '3', qids[1]: '4'}),))
+res = cur.fetchone()[0]
+check(res['passed'] is False, 'a weak paper still fails', res)
+
+# ---------------------------------------------------------------- request
+as_role(STU)
+cur.execute("select id from public.submissions where student_id=%s", (STU,))
+SUB_ID = cur.fetchone()[0]
+cur.execute("select public.request_certificate(%s)", (SUB_ID,))
+req = cur.fetchone()[0]
+check(req['status'] == 'pending', 'the participant can request the certificate')
+check(req['student_name'] == 'ರಮೇಶ್ ಎಂ', 'the request snapshots the participant name')
+check(req['account_email'] == 'ravi@example.com', 'the request snapshots the account email')
+check(req['request_count'] == 1, 'a first request is counted')
+expect_error('a duplicate request is refused', "select public.request_certificate(%s)", (SUB_ID,), 'already-requested')
+
+as_role(STU2)
+expect_error('another participant cannot request for that submission',
+             "select public.request_certificate(%s)", (SUB_ID,), 'submission-not-found')
+cur.execute("select count(*) from public.certificate_requests")
+check(cur.fetchone()[0] == 0, 'a participant sees only their own requests')
+
+as_role(STU)
+cur.execute("select count(*) from public.certificate_requests")
+check(cur.fetchone()[0] == 1, 'the owner sees the request')
+expect_error('a participant cannot insert a request by hand',
+             "insert into public.certificate_requests (submission_id,user_id,training_id) values (%s,%s,'t_ksr')",
+             (SUB_ID, STU), 'permission denied')
+expect_error('a participant cannot approve their own request',
+             "update public.certificate_requests set status='approved' where submission_id=%s", (SUB_ID,),
+             'permission denied')
+expect_error('a participant cannot call the review RPC',
+             "select public.review_certificate_request(%s, true, '')", (req['id'],), 'not-admin')
+
+as_role(ADMIN)
+cur.execute("select count(*) from public.certificate_requests")
+check(cur.fetchone()[0] == 1, 'the administrator sees every request')
+cur.execute("select public.review_certificate_request(%s, true, '')", (req['id'],))
+apr = cur.fetchone()[0]
+check(apr['status'] == 'approved', 'the administrator can approve a request')
+cur.execute("select serial, student_name, marks, total, percentage from public.certificates")
+cert = cur.fetchone()
+check(cert is not None, 'approval mints exactly one certificate')
+check(cert[0].startswith('DTI-BNG-') and len(cert[0].split('-')) == 4, 'the serial follows the institute format', cert[0])
+check(cert[1] == 'ರಮೇಶ್ ಎಂ' and cert[2] == 2 and cert[3] == 2 and cert[4] == 100,
+      'the certificate carries the name and the score', cert)
+cur.execute("select certificate_serial from public.submissions where id=%s", (SUB_ID,))
+check(cur.fetchone()[0] == cert[0], 'the submission records the same serial')
+cur.execute("select certificate_id from public.certificate_requests where id=%s", (req['id'],))
+check(cur.fetchone()[0] is not None, 'the request points at the certificate')
+expect_error('an approval cannot be applied twice',
+             "select public.review_certificate_request(%s, true, '')", (req['id'],), 'request-already-decided')
+
+as_role(STU)
+cur.execute("select serial from public.certificates")
+check(cur.fetchone()[0] == cert[0], 'after approval the participant can read the certificate')
+cur.execute("select count(*) from public.certificates")
+check(cur.fetchone()[0] == 1, 'the participant reads exactly their own certificate')
+expect_error('a participant still cannot request again after approval',
+             "select public.request_certificate(%s)", (SUB_ID,), 'already-approved')
+
+# ---------------------------------------------------------------- rejection + resubmission
+as_role(STU2)
+cur.execute("select id from public.submissions where student_id=%s", (FAIL,))
+cur.execute("select count(*) from public.submissions where student_id=%s", (STU2,))
+as_role(FAIL)
+cur.execute("select id from public.submissions where student_id=%s", (FAIL,))
+FAIL_SUB = cur.fetchone()[0]
+expect_error('a failed participant cannot request a certificate',
+             "select public.request_certificate(%s)", (FAIL_SUB,), 'not-passed')
+
+# second passing participant: reuse STU2 by giving them a passing paper
+as_role(STU2)
+cur.execute("select public.submit_assessment('t_ksr', %s::jsonb, '{}'::jsonb, 'ಸುಜಾತಾ ಕೆ', '000777', 'sudha@example.com')",
+            (json.dumps({qids[0]: '1', qids[1]: '2'}),))
+cur.execute("select id from public.submissions where student_id=%s", (STU2,))
+SUB2 = cur.fetchone()[0]
+cur.execute("select public.request_certificate(%s)", (SUB2,))
+req2 = cur.fetchone()[0]
+
+as_role(ADMIN)
+cur.execute("select public.review_certificate_request(%s, false, %s)", (req2['id'], '  ಕೆ.ಜಿ.ಐ.ಡಿ ತಪ್ಪಾಗಿದೆ  '))
+rej = cur.fetchone()[0]
+check(rej['status'] == 'rejected', 'the administrator can reject a request')
+check(rej['rejection_reason'] == 'ಕೆ.ಜಿ.ಐ.ಡಿ ತಪ್ಪಾಗಿದೆ', 'the rejection reason is trimmed and stored', rej['rejection_reason'])
+check(rej['resubmit_allowed'] is True, 'a rejection allows a new request by default')
+cur.execute("select count(*) from public.certificates")
+check(cur.fetchone()[0] == 1, 'a rejection mints no certificate')
+
+cur.execute("select public.admin_set_resubmission(%s, false)", (req2['id'],))
+check(cur.fetchone()[0]['resubmit_allowed'] is False, 'the administrator can switch resubmission off')
+as_role(STU2)
+expect_error('a blocked participant cannot request again',
+             "select public.request_certificate(%s)", (SUB2,), 'resubmission-not-allowed')
+as_role(ADMIN)
+cur.execute("select public.admin_set_resubmission(%s, true)", (req2['id'],))
+as_role(STU2)
+cur.execute("select public.request_certificate(%s)", (SUB2,))
+again = cur.fetchone()[0]
+check(again['status'] == 'pending' and again['request_count'] == 2, 'an allowed participant reopens the same request')
+cur.execute("select count(*) from public.certificate_requests")
+check(cur.fetchone()[0] == 1, 'a resubmission never duplicates the row')
+check(again['rejection_reason'] == '', 'the old reason is cleared when the request is reopened')
+
+# ---------------------------------------------------------------- legacy certificate is reused
+cur.execute("reset role")
+cur.execute("""insert into public.certificates (serial, submission_id, student_id, student_name, kgid,
+                 training_id, training_title, training_topic, training_date, marks, total, percentage)
+               values ('DTI-BNG-2025-9001', %s, %s, 'ಸುಜಾತಾ ಕೆ', '000777', 't_ksr',
+                       'ಹಳೆಯ', '', '', 2, 2, 100)""", (SUB2, STU2))
+as_role(ADMIN)
+cur.execute("select public.review_certificate_request(%s, true, '')", (again['id'],))
+check(cur.fetchone()[0]['status'] == 'approved', 'a legacy certificate does not block the approval')
+cur.execute("select count(*) from public.certificates where submission_id=%s", (SUB2,))
+check(cur.fetchone()[0] == 1, 'the pre-existing certificate is reused instead of minting a second serial')
+cur.execute("select serial from public.certificates where submission_id=%s", (SUB2,))
+check(cur.fetchone()[0] == 'DTI-BNG-2025-9001', 'the original serial is preserved')
+
+# ---------------------------------------------------------------- anonymous + storage
+as_role(None, 'anon')
+expect_error('anon cannot read the requests', "select count(*) from public.certificate_requests", (), 'permission denied')
+expect_error('anon cannot execute the request RPC', "select public.request_certificate(%s)", (SUB_ID,), 'permission denied')
+expect_error('anon cannot execute the review RPC',
+             "select public.review_certificate_request(%s, true, '')", (req['id'],), 'permission denied')
+expect_error('anon cannot execute the resubmission RPC',
+             "select public.admin_set_resubmission(%s, true)", (req['id'],), 'permission denied')
+
+cur.execute("reset role")
+cur.execute("select count(*) from pg_policies where tablename='certificate_requests'")
+check(cur.fetchone()[0] == 1, 'the request table exposes exactly one (read) policy')
+cur.execute("select count(*) from pg_policies where tablename='certificates'")
+check(cur.fetchone()[0] == 1, 'the certificate policies are unchanged')
+cur.execute("select public, id from storage.buckets where id='certificate-assets'")
+b = cur.fetchone()
+check(b is not None and b[0] is False, 'the certificate bucket is still private')
+cur.execute("select count(*) from pg_policies where tablename='objects' and policyname like 'certificate_assets%'")
+check(cur.fetchone()[0] == 4, 'the storage policies are untouched')
+cur.execute("select count(*) from public.submissions")
+check(cur.fetchone()[0] == 3, 'the submissions table is intact')
+
+# ---------------------------------------------------------------- pre-test state
+cur.execute("select count(*) from public.participant_registrations")
+REG_TOTAL = cur.fetchone()[0]
+cur.execute("select count(*) from pg_policies where tablename='pre_test_attempts'")
+check(cur.fetchone()[0] == 1, 'the pre-test table exposes exactly one (read) policy')
+cur.execute("select relrowsecurity from pg_class where relname='pre_test_attempts'")
+check(cur.fetchone()[0] is True, 'row level security is enabled on the pre-test table')
+cur.execute("select has_table_privilege('authenticated','public.pre_test_attempts','insert'),"
+            "       has_table_privilege('authenticated','public.pre_test_attempts','update'),"
+            "       has_table_privilege('authenticated','public.pre_test_attempts','delete')")
+check(cur.fetchone() == (False, False, False), 'a browser role has no write privilege on the pre-test table')
+cur.execute("select count(*) from information_schema.routines where routine_schema='public' and routine_name in ('start_pre_test','save_pre_test_draft','admin_reset_pre_test')")
+check(cur.fetchone()[0] == 3, 'the three pre-test RPCs exist')
+
+cur.execute("insert into auth.users (id,email,raw_user_meta_data) values "
+            "(%s,'stu3@example.com','{\"name\":\"ಮೂರನೇ\"}'), (%s,'stu4@example.com','{\"name\":\"ನಾಲ್ಕನೇ\"}')",
+            (STU3, STU4))
+cur.execute("update public.profiles set status='approved', official_name='ಮೂರನೇ' where id=%s", (STU3,))
+cur.execute("update public.profiles set status='approved', official_name='ನಾಲ್ಕನೇ' where id=%s", (STU4,))
+
+as_role(STU3)
+cur.execute("select count(*) from public.pre_test_attempts")
+check(cur.fetchone()[0] == 0, 'a participant who never started reads no attempt (not_started)')
+expect_error('a participant cannot insert an attempt by hand',
+             "insert into public.pre_test_attempts (user_id, training_id, status) values (%s,'t_ksr','completed')",
+             (STU3,), 'permission denied')
+cur.execute("select public.start_pre_test('t_ksr', false)")
+row = cur.fetchone()[0]
+check(row['status'] == 'in_progress', 'opening the pre-test records an in-progress attempt')
+check(row['completed_at'] is None, 'an opened attempt has no completion time')
+check(row['student_name'] == 'ಮೂರನೇ' and row['account_email'] == 'stu3@example.com',
+      'the profile name and account email are stored with the attempt', (row['student_name'], row['account_email']))
+cur.execute("select public.start_pre_test('t_ksr', false)")
+check(cur.fetchone()[0]['attempts'] == 1, 'opening the page again does not count as a new attempt')
+
+cur.execute("select public.save_pre_test_draft('t_ksr', %s::jsonb)",
+            (json.dumps({'page': 2, 'answers': {'pq1': 'c'}, 'data': {'kgid': '0012345678'}}),))
+check(cur.fetchone()[0]['saved'] is True, 'a draft is stored on the server')
+cur.execute("select draft -> 'answers' ->> 'pq1', draft -> 'data' ->> 'kgid' from public.pre_test_attempts where user_id=%s", (STU3,))
+check(cur.fetchone() == ('c', '0012345678'), 'the draft keeps the answers and the half-filled form')
+cur.execute("select status from public.pre_test_attempts where user_id=%s", (STU3,))
+check(cur.fetchone()[0] == 'in_progress', 'saving a draft never completes the paper')
+expect_error('an oversized draft is refused', "select public.save_pre_test_draft('t_ksr', %s::jsonb)",
+             (json.dumps({'x': 'a' * 40000}),), 'draft-too-large')
+expect_error('a participant cannot reset their own pre-test',
+             "select public.admin_reset_pre_test(%s,'t_ksr')", (STU3,), 'not-admin')
+
+CERT_PAPER = json.dumps([{'qid': 'pq%d' % i, 'question': 'ಪ್ರಶ್ನೆ %d' % i, 'position': i,
+                          'marks': 1, 'optionId': 'c', 'optionText': 'ಇ) x'} for i in range(1, 11)],
+                        ensure_ascii=False)
+SUB_PAYLOAD = json.dumps({
+    'participant_name': ' ಮೂರನೇ ', 'designation': 'ಲೇಖಕರು', 'kgid': '0012345678',
+    'mobile': '9876543210', 'personal_email': 'stu3@example.com',
+    'attendance_date': '2026-11-19', 'service_join_date': '2010-06-01',
+    'pre_assessment': json.loads(CERT_PAPER), 'pre_test_version': 1}, ensure_ascii=False)
+cur.execute("select public.submit_participant_registration('t_ksr', %s::jsonb)", (SUB_PAYLOAD,))
+cur.execute("select status, completed_at, draft, student_name from public.pre_test_attempts where user_id=%s", (STU3,))
+row = cur.fetchone()
+check(row[0] == 'completed' and row[1] is not None, 'only the saved submission completes the pre-test')
+check(row[2] == {}, 'the draft is cleared when the paper is completed')
+check(row[3] == 'ಮೂರನೇ', 'the name on the attempt matches the submission')
+cur.execute("select public.save_pre_test_draft('t_ksr', '{\"page\":2}'::jsonb)")
+check(cur.fetchone()[0]['saved'] is False, 'a late draft cannot reopen a completed paper')
+cur.execute("select public.start_pre_test('t_ksr', true)")
+check(cur.fetchone()[0]['status'] == 'completed', 'opening the page never reopens a completed paper')
+
+# a browser may write its own registration row, but that must not complete a paper
+as_role(STU4)
+cur.execute("select public.start_pre_test('t_ksr', false)")
+cur.execute("select status from public.pre_test_attempts where user_id=%s", (STU4,))
+check(cur.fetchone()[0] == 'in_progress', 'a fresh attempt is in progress')
+cur.execute("insert into public.participant_registrations (user_id, training_id, participant_name, kgid, pre_assessment) "
+            "values (%s,'t_ksr','ನಕಲಿ','1', %s::jsonb)", (STU4, CERT_PAPER))
+cur.execute("select status, completed_at from public.pre_test_attempts where user_id=%s", (STU4,))
+row = cur.fetchone()
+check(row[0] == 'in_progress' and row[1] is None,
+      'a row inserted straight from a browser does not complete the paper')
+
+as_role(ADMIN)
+cur.execute("select public.admin_reset_pre_test(%s,'t_ksr')", (STU3,))
+row = cur.fetchone()[0]
+check(row['status'] == 'in_progress' and row['completed_at'] is None, 'the Principal can reopen a completed paper')
+check(row['attempts'] == 2, 'the retake is counted', row['attempts'])
+cur.execute("select count(*) from public.participant_registrations where user_id=%s", (STU3,))
+check(cur.fetchone()[0] == 1, 'the registration and its answers are kept after a reset')
+
+as_role(STU3)
+cur.execute("select public.start_pre_test('t_ksr', false)")
+check(cur.fetchone()[0]['status'] == 'in_progress', 'after a reset the participant can start again')
+cur.execute("select public.save_pre_test_draft('t_ksr', '{\"page\":2,\"answers\":{\"pq1\":\"a\"}}'::jsonb)")
+check(cur.fetchone()[0]['saved'] is True, 'and can save a new draft')
+cur.execute("select count(*) from public.pre_test_attempts")
+check(cur.fetchone()[0] == 1, 'a retake reuses the same row (no duplicate attempt)')
+
+as_role(STU4)
+cur.execute("select count(*) from public.pre_test_attempts")
+check(cur.fetchone()[0] == 1, 'a participant reads only their own attempt row')
+cur.execute("select count(*) from public.pre_test_attempts where user_id=%s", (STU3,))
+check(cur.fetchone()[0] == 0, 'and cannot see another participant\'s attempt')
+
+as_role(ADMIN)
+cur.execute("select count(*) from public.pre_test_attempts")
+check(cur.fetchone()[0] >= 4, 'the administrator reads every attempt')
+
+as_role(None, 'anon')
+expect_error('anon cannot read the pre-test table', "select count(*) from public.pre_test_attempts", (), 'permission denied')
+expect_error('anon cannot start a pre-test', "select public.start_pre_test('t_ksr', false)", (), 'permission denied')
+expect_error('anon cannot save a draft', "select public.save_pre_test_draft('t_ksr','{}'::jsonb)", (), 'permission denied')
+expect_error('anon cannot reset a pre-test', "select public.admin_reset_pre_test(%s,'t_ksr')", (STU3,), 'permission denied')
+
+cur.execute("reset role")
+cur.execute("select count(*) from public.participant_registrations")
+check(cur.fetchone()[0] == REG_TOTAL + 2, 'no registration record was deleted', cur.fetchone())
+
+# ---------------------------------------------------------------- feedback: multiple answers
+cur.execute("insert into auth.users (id,email,raw_user_meta_data) values "
+            "(%s,'multi@example.com','{\"name\":\"ಬಹು ಆಯ್ಕೆ\"}')", (MULTI,))
+cur.execute("update public.profiles set status='approved', official_name='ಬಹು ಆಯ್ಕೆ' where id=%s", (MULTI,))
+
+FB = {
+    "ratings": {"b1": "ಉತ್ತಮ"},
+    "answers": {
+        "q_single": "ಹೌದು",
+        "q_multi": ["ಪ್ರಾಯೋಗಿಕಾತ್ಮಕ", "ಸೈದ್ಧಾಂತಿಕ (Theory)"],
+        "q_multi4": ["ಕಾಯ್ದೆ", "ವಿಧಾನ", "ನಿಯಮ", "ವಿನಿಯಮ"],
+        "q_text": "ಕಾಯ್ದೆ ಮತ್ತು ವಿಧಾನ"
+    },
+    "designation": "ಲೇಖಕರು"
+}
+as_role(MULTI)
+cur.execute("select public.submit_assessment('t_ksr', %s::jsonb, %s::jsonb, 'ಬಹು ಆಯ್ಕೆ', '1', 'multi@example.com')",
+            (json.dumps({qids[0]: '1', qids[1]: '2'}), json.dumps(FB, ensure_ascii=False)))
+cur.execute("select jsonb_typeof(feedback -> 'answers' -> 'q_multi'), "
+            "       jsonb_array_length(feedback -> 'answers' -> 'q_multi'), "
+            "       feedback -> 'answers' ->> 'q_single' "
+            "  from public.submissions where student_id=%s", (MULTI,))
+row = cur.fetchone()
+check(row == ('array', 2, 'ಹೌದು'), 'a multiple-choice feedback answer is stored as a list of options', row)
+cur.execute("select feedback -> 'answers' -> 'q_multi' ->> 0, feedback -> 'answers' -> 'q_multi' ->> 1 "
+            "  from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone() == ('ಪ್ರಾಯೋಗಿಕಾತ್ಮಕ', 'ಸೈದ್ಧಾಂತಿಕ (Theory)'), 'both selected options are kept in order')
+cur.execute("select jsonb_array_length(feedback -> 'answers' -> 'q_multi4') "
+            "  from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone()[0] == 4, 'all four selected options are kept')
+cur.execute("select count(*) from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone()[0] == 1, 'one submission per participant per training is still enforced')
+# one attempt only: the same participant cannot submit the paper twice
+expect_error('a second submission of the same paper is refused',
+             "select public.submit_assessment('t_ksr', %s::jsonb, '{}'::jsonb, 'ಬಹು ಆಯ್ಕೆ', '1', 'multi@example.com')",
+             (json.dumps({qids[0]: '1', qids[1]: '2'}),), 'already-submitted')
+cur.execute("select count(*) from public.submissions where student_id=%s", (MULTI,))
+check(cur.fetchone()[0] == 1, 'the refusal left exactly one paper in the register')
+cur.execute("reset role")
+
+cur.execute("select count(*) from pg_constraint where conname = 'submissions_feedback_object'")
+check(cur.fetchone()[0] == 1, 'feedback is guarded as a json object')
+cur.execute("select col_description('public.submissions'::regclass, "
+            "  (select attnum from pg_attribute where attrelid='public.submissions'::regclass and attname='feedback'))")
+check('multiple-choice' in (cur.fetchone()[0] or ''), 'the answer shape is documented on the column')
+cur.execute("select count(*) from pg_policies where tablename='submissions' "
+            " and policyname='submissions_select_own_or_admin'")
+check(cur.fetchone()[0] == 1, 'the submissions read policy is untouched')
+
+# ---------------------------------------------------------------- admin analytics (answer key)
+cur.execute("select p.prosecdef, has_function_privilege('anon', p.oid, 'execute'), "
+            "       has_function_privilege('authenticated', p.oid, 'execute') "
+            "  from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
+            " where n.nspname = 'public' and p.proname = 'admin_post_test_analysis'")
+row = cur.fetchone()
+check(row is not None, 'the question-level analysis RPC exists')
+check(bool(row) and row[0] is True, 'it is security definer (the key stays behind one doorway)')
+check(bool(row) and row[1] is False, 'anon cannot execute it at all')
+check(bool(row) and row[2] is True, 'a signed-in account may ask; the function itself decides who gets an answer')
+
+as_role(STU)
+expect_error('a participant cannot read the answer-key analysis',
+             "select public.admin_post_test_analysis('t_ksr')", (), 'not-admin')
+cur.execute("reset role")
+
+as_role(ADMIN)
+cur.execute("select public.admin_post_test_analysis('t_ksr')")
+data = cur.fetchone()[0]
+check(data['training_id'] == 't_ksr', 'the analysis names the training', data.get('training_id'))
+check(len(data['questions']) == 2, 'it returns every question of the paper', len(data['questions']))
+q1 = data['questions'][0]
+check(q1['id'] == 'q1' and q1['correct'] == 1, 'the correct option is returned to the administrator', q1.get('correct'))
+check(sum(q1['counts']) == q1['answered'], 'the option counts add up to the answered papers',
+      (q1['counts'], q1['answered']))
+check(q1['counts'][1] == q1['correctCount'], 'the correct-answer count matches the correct option',
+      (q1['counts'], q1['correctCount']))
+check(data['submissions'] >= 2, 'every submitted paper is counted', data['submissions'])
+cur.execute("select public.admin_post_test_analysis('t_old')")
+empty = cur.fetchone()[0]
+check(empty['submissions'] == 0 and empty['questions'] == [], 'a training with no papers returns an empty analysis')
+expect_error('an unknown training is refused',
+             "select public.admin_post_test_analysis('nope')", (), 'training-not-found')
+cur.execute("reset role")
+
+as_role(ADMIN)
+expect_error('not even an administrator session can read the key table directly',
+             "select * from private.training_answer_keys", (), 'permission denied')
+cur.execute("reset role")
+
+print('\n' + ('DB OK' if not fails else 'DB FAILED: ' + ', '.join(fails)))
+sys.exit(1 if fails else 0)
