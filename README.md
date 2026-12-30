@@ -26,7 +26,8 @@ private file storage.
 | --- | --- |
 | `profiles` | one row per account: name, KGID, designation, `role` (admin/student), `status` (`approved` on sign-up, `disabled` when an admin revokes access) |
 | `trainings` | a training programme: title, start/end dates, feedback notice, ಭಾಗ-1/ಭಾಗ-2 questions, publish flag and the `archived` soft-delete flag |
-| `training_questions` | the assessment paper for a training (no answer key) |
+| `training_questions` | the questions of one **version** of one paper of a training: `kind` = `pre` / `post`, `version`, `position`, text and options (no answer key) |
+| `training_papers` | one row per paper version: training, `kind`, `version`, `status` (`draft` / `published` / `retired`), who published it and when. Only the `published` row is ever served |
 | `submissions` | one marked paper per student per training |
 | `certificates` | issued certificate register (`serial` = `DTI-BNG-YYYY-NNNN`); a row is written only by an approval, never by the marking RPC |
 | `certificate_requests` | one row per submission: `pending` / `approved` / `rejected`, the decision, the reason and the "may ask again" switch |
@@ -34,17 +35,37 @@ private file storage.
 | `pre_test_attempts` | the pre-test **state** per participant per training (`not_started` = no row, `in_progress`, `completed`), the half-filled form as `draft`, the completion time and the attempt counter. Written only by the RPCs below |
 | `portal_settings`, `certificate_design` | single-row settings and the certificate template |
 
-Answer keys live in `private.training_answer_keys`. That schema is not reachable
-from the browser: only the `security definer` RPCs read it.
+Answer keys live in `private.training_answer_keys`, one key per paper version.
+That schema is not reachable from the browser: only the `security definer` RPCs
+read it.
 
 ### RPCs
 
-* `submit_assessment(p_training_id, p_answers, p_feedback, p_official_name, p_kgid, p_email)`
+* `paper_for_student(p_training_id, p_kind)` — the only way a participant's
+  paper reaches a browser. Returns the questions of the **published** version
+  with `a/b/c/d` option ids and no key, or `paper-not-published` (the page then
+  falls back to the built-in paper). A draft is invisible to it.
+* `admin_paper(p_training_id, p_kind)` — admin only, read-only: the published
+  version, the draft being edited, every version, how many attempts /
+  submissions exist, and the questions **with** their correct option.
+* `admin_save_paper(p_training_id, p_kind, p_questions, p_publish boolean, p_note)` —
+  admin only: validates the paper (four options, non-empty text, one correct
+  option for the post-test, marks ≥ 1), writes a **new** version and, with
+  `p_publish = true`, retires the previous one and makes the new one live.
+  Published versions and their keys are immutable afterwards.
+* `admin_discard_paper_draft(p_training_id, p_kind)` — admin only: throws away
+  the unpublished draft and its questions. The live paper is untouched.
+* `submit_assessment(p_training_id, p_answers, p_feedback, p_official_name, p_kgid, p_email, p_paper_version)`
   — marks the paper server-side, records the submission (the feedback jsonb is
   stored exactly as sent, so a multiple-choice answer is stored as a list),
   and returns `marks`,
   `percentage`, `passed`. It no longer mints a certificate (`certificate_serial`
-  stays `null`): the paper is issued by an approval.
+  stays `null`): the paper is issued by an approval. `p_paper_version` is the
+  version the browser was shown; the RPC refuses a draft (and any version that
+  is not a paper of that training) and stores `paper_version` with the
+  submission, so the questions and the key a paper was marked against never
+  move. A version that was retired *after* the participant opened it is still
+  accepted — the person answering is never punished for a publish.
 * `request_certificate(p_submission_id)` — the participant asks for the
   certificate of their own passed submission. Re-checks ownership, the pass
   status and the previous decision, so a duplicate request and a request for
@@ -495,6 +516,97 @@ three state RPCs (it backfills existing registrations: a complete paper becomes
 without the migration a training save drops the new column automatically (the
 write retries without it), but the registration pages stay dormant.
 
+## Question papers — ಪ್ರತಿ ತರಬೇತಿಗೆ ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆ
+
+Every training owns **two independent papers**: the pre-training assessment
+(`kind = 'pre'`) and the post-training assessment (`kind = 'post'`). They are
+separate question sets, separate versions and separate keys — editing one never
+touches the other, and editing a training never touches another training.
+
+### Where the administrator edits them
+
+`ತರಬೇತಿ ನಿರ್ವಹಣೆ → ಸಂಪಾದಿಸಿ → ಪ್ರಶ್ನೆಪತ್ರಿಕೆಗಳು` carries two buttons —
+**ಪೂರ್ವ ಪರೀಕ್ಷೆ ಪ್ರಶ್ನೆಗಳು (n)** and **ಅಂತ್ಯ ಪರೀಕ್ಷೆ ಪ್ರಶ್ನೆಗಳು (n)**. The same
+two buttons sit on top of the `ಪೂರ್ವ ಪರೀಕ್ಷೆ` and `ಅಂತ್ಯ ಪರೀಕ್ಷೆ` sections once a
+training is chosen there, so a paper can be reached from either place. Saving a
+**new** training opens its post-test manager straight away.
+
+The manager shows the published version, the questions in order, and for each
+question the text, the four options, the marks and (for the post-test) the
+correct option. It can add, edit, delete, move up/down, change the correct
+answer, and replace the whole set. Two buttons decide what happens:
+
+* **ಕರಡು ಉಳಿಸಿ** — writes a new version as a `draft`. Nothing reaches anybody
+  yet; the live paper keeps serving the current questions.
+* **ಪ್ರಕಟಿಸಿ** — asks for confirmation, then saves the draft as a new version and
+  retires the previous one. **ರದ್ದು ಮಾಡಿ** on a draft throws it away and leaves
+  the live paper exactly as it was.
+
+A banner warns when participants are answering right now (`in_progress > 0` —
+they keep the paper they started) and, on the post-test, when submissions
+already exist (their scores and results will not change).
+
+### Why an edit never rewrites history
+
+`training_papers` is an append-only register of versions; `training_questions`
+holds one row per question **per version**. Publishing inserts a new version,
+retires the old one and never updates a published row, so:
+
+* a submission stores `paper_version` and keeps the questions, the chosen
+  answers, the marks and the key it was actually marked against;
+* `admin_post_test_analysis` analyses **only the live version** and says how many
+  submissions belong to it — the older ones stay on their own version;
+* a pre-test attempt stores `paper_version` when it starts and finishes against
+  that version, so a publish in the middle of an attempt changes nothing for the
+  person answering;
+* deleting a question deletes it from *that* version only; every older version
+  keeps its full set.
+
+Triggers (`guard_paper_write`, the pin triggers on `pre_test_attempts` and
+`participant_registrations`) make a published version, its questions, its key
+and the version a submission/attempt points to immutable — even for the SQL
+owner, and even when the write comes from an old page.
+
+### Participant side
+
+Nothing new to learn: the same gate, the same question card, the same single
+attempt. The paper is fetched with `paper_for_student(training, kind)`, which
+returns the published version with `a/b/c/d` option ids and **no key**. If the
+training has no published paper (a project that has not run the migration), the
+page keeps the built-in ten pre-test questions, exactly as before.
+
+### Excel reports
+
+The registration export appends one column per pre-test question instead of the
+fixed ten, using the paper each participant actually answered (`ಪ್ರಶ್ನೆ 1 ಉತ್ತರ`,
+`ಪ್ರಶ್ನೆ 2 ಉತ್ತರ`, …) so a paper of any length fits. The 32 fixed columns stay
+exactly where they were, and the post-test analysis reads the live version.
+
+### Migration
+
+`supabase/migrations/20261211180000_question_papers.sql` adds `training_papers`,
+the `kind`/`version` columns, the keys per version, the four security definer
+RPCs (`paper_for_student`, `admin_paper`, `admin_save_paper`,
+`admin_discard_paper_draft`), the `paper_visible` helper and the RLS policies,
+the immutability guards, the pre-test template and the `paper_version` columns.
+A training that exists before the migration keeps its questions as a published
+`post` version 1, and every training created afterwards starts with the built-in
+ten-question pre-test paper. **Run it before uploading the page**; without it the
+page still works (built-in papers) but no paper can be edited.
+
+### Tests
+
+`tests/test-question-papers.js` (81 checks) drives the manager in a browser:
+open per training, edit / add / reorder / delete, save a draft, publish, replace
+the whole set, throw a draft away, the in-progress warning, another training
+untouched, historical submissions unchanged, a participant seeing the live paper
+with no key, a participant locked out of the manager, the fallback on a project
+without papers, and the old behaviour on a project without the papers table.
+`tests/dbtest.py` proves the same rules against a real Postgres: publish/retire,
+drafts invisible, historical submissions byte-identical after a re-publish,
+immutability, `t_ksr` isolation, `anon` cannot execute any of the four RPCs, and
+a participant gets `not-admin`.
+
 ## The admin dashboard — six sections in workflow order
 
 The hamburger (three-line) menu of the admin shell carries the six sections the
@@ -554,8 +666,10 @@ zero rows: the workbook is still produced and carries *“ಯಾವುದೇ ದ
 instead of silently doing nothing.
 
 * **Pre-Test report** — one sheet named after the training: serial, name, KGID,
-  e-mail, training, status, answered count, total questions, **Q1…Q10** (the
-  chosen option text), start and submission time. Every student who opened the
+  e-mail, training, status, answered count, total questions, one column per
+  question (**ಪ್ರಶ್ನೆ 1 ಉತ್ತರ …**, the chosen option text — ten columns for the
+  built-in paper, as many as the training's own paper has otherwise), start and
+  submission time. Every student who opened the
   paper is exported even while the search box is showing an empty list.
 * **Post-Test report** — three sheets: `ಅಂತ್ಯ ಪರೀಕ್ಷೆ` (one row per paper: status,
   correct/wrong, total questions, marks, percentage, result, submitted),

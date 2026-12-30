@@ -10,13 +10,43 @@ function clone(v){ return JSON.parse(JSON.stringify(v)); }
 
 function strName(v){ return v === null || v === undefined ? '' : String(v); }
 
+/* The papers migration gives every question row a (kind, version) and a
+   training_papers row that decides which version is live. Fixtures written
+   before that only carry plain question rows, so they are normalised here:
+   post-test version 1, published — exactly what the migration backfills. */
+function normalisePapers(tables){
+  const rows = tables.training_questions || [];
+  rows.forEach(function(q){
+    if(q.kind === undefined) q.kind = 'post';
+    if(q.version === undefined) q.version = Number(q.version || 1) || 1;
+  });
+  const papers = tables.training_papers || (tables.training_papers = []);
+  const has = function(tid, kind, version){
+    return papers.some(function(p){
+      return p.training_id === tid && p.kind === kind && Number(p.version) === Number(version);
+    });
+  };
+  rows.forEach(function(q){
+    if(has(q.training_id, q.kind, q.version)) return;
+    papers.push({
+      training_id: q.training_id, kind: q.kind, version: Number(q.version),
+      status: 'published', note: '', created_at: '2026-11-01T00:00:00Z',
+      published_at: '2026-11-01T00:00:00Z'
+    });
+  });
+  return tables;
+}
+
 function makeFake(db, opts){
   const calls = { rpc: [], writes: [] };
-  const tables = clone(db);
+  const tables = normalisePapers(clone(db));
   const now = () => new Date().toISOString();
   const rpcError = (message, code) => ({ data: null, error: { message: message, code: code } });
   const isAdmin = () => (tables.profiles || []).some(function(p){
     return p.id === opts.uid && p.role === 'admin' && p.status === 'approved';
+  });
+  const isApproved = () => (tables.profiles || []).some(function(p){
+    return p.id === opts.uid && p.status === 'approved';
   });
 
   function builder(table){
@@ -101,6 +131,41 @@ function makeFake(db, opts){
     return q;
   }
 
+  /* ---- papers: the same rules the SQL enforces, so the page is driven
+     through the same door a real project would use ---- */
+  function paperRow(tid, kind, version){
+    return (tables.training_papers || []).filter(function(p){
+      return p.training_id === tid && p.kind === kind && Number(p.version) === Number(version);
+    })[0] || null;
+  }
+  function livePaper(tid, kind){
+    return (tables.training_papers || []).filter(function(p){
+      return p.training_id === tid && p.kind === kind && p.status === 'published';
+    })[0] || null;
+  }
+  function paperQuestions(tid, kind, version, withKey){
+    const keyRow = (tables.answer_keys || []).filter(function(k){
+      return k.training_id === tid && (k.kind || 'post') === kind && Number(k.version || 1) === Number(version);
+    })[0];
+    const key = (keyRow && keyRow.answer_key) || {};
+    return (tables.training_questions || [])
+      .filter(function(q){
+        return q.training_id === tid && (q.kind || 'post') === kind && Number(q.version || 1) === Number(version);
+      })
+      .sort(function(a, b){ return (a.position || 0) - (b.position || 0); })
+      .map(function(q, i){
+        const options = (q.options || []).map(function(o, oi){
+          if(o && typeof o === 'object') return { id: String(o.id || oi), text: String(o.text || '') };
+          return { id: String(oi), text: String(o == null ? '' : o) };
+        });
+        return {
+          id: q.id, position: q.position || (i + 1), text: q.text || '',
+          marks: Number(q.marks) || 1, options: options,
+          correct: withKey && key[q.id] !== undefined && key[q.id] !== null ? Number(key[q.id]) : null
+        };
+      });
+  }
+
   function rpc(name, args){
     calls.rpc.push({ name: name, args: clone(args === undefined ? null : args) });
     return {
@@ -114,8 +179,15 @@ function makeFake(db, opts){
             if(subs.some(function(x){ return x.student_id === opts.uid && x.training_id === args.p_training_id; })){
               return rpcError('already-submitted', '23505');
             }
+            const wanted = args.p_paper_version === undefined || args.p_paper_version === null
+              ? (livePaper(args.p_training_id, 'post') || {}).version
+              : Number(args.p_paper_version);
+            const version = wanted == null ? 1 : Number(wanted);
+            const versionRow = paperRow(args.p_training_id, 'post', version);
+            if(versionRow && versionRow.status === 'draft') return rpcError('paper-not-published', '55000');
             const questions = (tables.training_questions || []).filter(function(q){
-              return q.training_id === args.p_training_id;
+              return q.training_id === args.p_training_id
+                && (q.kind || 'post') === 'post' && Number(q.version || 1) === version;
             });
             const answers = args.p_answers || {};
             const name = strName(args.p_official_name) || '';
@@ -136,12 +208,13 @@ function makeFake(db, opts){
               correct_count: correct, wrong_count: total - correct,
               total_marks: total, marks_obtained: correct, percentage: pct,
               passing_percent: passing, pass_status: pct >= passing,
-              submitted_at: now(), certificate_serial: null
+              submitted_at: now(), certificate_serial: null, paper_version: version
             };
             subs.push(row);
             return { data: {
               marks: correct, percentage: pct, passed: row.pass_status,
-              correct_count: correct, total_marks: total, certificate_serial: null
+              correct_count: correct, total_marks: total, certificate_serial: null,
+              paper_version: version
             }, error: null };
           }
 
@@ -355,16 +428,179 @@ function makeFake(db, opts){
             return { data: row, error: null };
           }
 
+          /* ------------------------------------------------ papers (students) */
+          if(name === 'paper_for_student'){
+            if(!isApproved()) return rpcError('not-approved', '42501');
+            const t = (tables.trainings || []).filter(function(x){ return x.id === args.p_training_id; })[0];
+            if(!t) return rpcError('training-not-found', 'P0002');
+            if(t.published === false || t.archived) return rpcError('training-not-open', '42501');
+            const paper = livePaper(args.p_training_id, args.p_kind || 'post');
+            if(!paper) return rpcError('paper-not-published', 'P0002');
+            return { data: {
+              training_id: args.p_training_id, kind: args.p_kind || 'post',
+              version: Number(paper.version), published_at: paper.published_at || null,
+              questions: paperQuestions(args.p_training_id, args.p_kind || 'post', paper.version, false)
+            }, error: null };
+          }
+
+          /* ------------------------------------------------ papers (admin) */
+          if(name === 'admin_paper'){
+            if(!isAdmin()) return rpcError('not-admin', '42501');
+            if(!(tables.trainings || []).some(function(x){ return x.id === args.p_training_id; })){
+              return rpcError('training-not-found', '23503');
+            }
+            const kind = args.p_kind;
+            const pub = livePaper(args.p_training_id, kind);
+            const draft = (tables.training_papers || []).filter(function(p){
+              return p.training_id === args.p_training_id && p.kind === kind && p.status === 'draft';
+            })[0];
+            const versions = (tables.training_papers || [])
+              .filter(function(p){ return p.training_id === args.p_training_id && p.kind === kind; })
+              .map(function(p){
+                return { version: Number(p.version), status: p.status, note: p.note || '',
+                         created_at: p.created_at || '', published_at: p.published_at || null,
+                         questions: (tables.training_questions || []).filter(function(q){
+                           return q.training_id === p.training_id && q.kind === p.kind
+                             && Number(q.version) === Number(p.version);
+                         }).length };
+              })
+              .sort(function(a, b){ return b.version - a.version; });
+            const inProgress = kind === 'pre'
+              ? (tables.pre_test_attempts || []).filter(function(a){
+                  return a.training_id === args.p_training_id && a.status === 'in_progress';
+                }).length
+              : 0;
+            const subs = (tables.submissions || []).filter(function(x){ return x.training_id === args.p_training_id; });
+            return { data: {
+              training_id: args.p_training_id, kind: kind, versions: versions,
+              published: pub ? { version: Number(pub.version), note: pub.note || '',
+                                 published_at: pub.published_at || null,
+                                 questions: paperQuestions(args.p_training_id, kind, pub.version, true) } : null,
+              draft: draft ? { version: Number(draft.version), note: draft.note || '',
+                               updated_at: draft.updated_at || '',
+                               questions: paperQuestions(args.p_training_id, kind, draft.version, true) } : null,
+              in_progress: inProgress, submissions: subs.length,
+              attempts: kind === 'pre'
+                ? (tables.pre_test_attempts || []).filter(function(a){ return a.training_id === args.p_training_id; }).length
+                : subs.length
+            }, error: null };
+          }
+
+          if(name === 'admin_save_paper'){
+            if(!isAdmin()) return rpcError('not-admin', '42501');
+            if(!(tables.trainings || []).some(function(x){ return x.id === args.p_training_id; })){
+              return rpcError('training-not-found', '23503');
+            }
+            const kind = args.p_kind;
+            const list = args.p_questions;
+            if(!Array.isArray(list) || !list.length) return rpcError('paper-needs-a-question', '22023');
+            for(let i = 0; i < list.length; i++){
+              const item = list[i] || {};
+              if(!String(item.text || '').trim()) return rpcError('question-' + (i + 1) + ':empty-text', '22023');
+              const opts = item.options || [];
+              if(opts.length !== 4 || opts.some(function(o){ return !String(o || '').trim(); })){
+                return rpcError('question-' + (i + 1) + ':four-options', '22023');
+              }
+              const has = item.correct !== null && item.correct !== undefined && String(item.correct) !== '';
+              if(kind === 'post' && !has) return rpcError('question-' + (i + 1) + ':correct-required', '22023');
+            }
+            const papers = tables.training_papers || (tables.training_papers = []);
+            let draft = papers.filter(function(p){
+              return p.training_id === args.p_training_id && p.kind === kind && p.status === 'draft';
+            })[0];
+            if(!draft){
+              const maxVersion = papers.filter(function(p){
+                return p.training_id === args.p_training_id && p.kind === kind;
+              }).reduce(function(n, p){ return Math.max(n, Number(p.version)); }, 0);
+              draft = { training_id: args.p_training_id, kind: kind, version: maxVersion + 1,
+                        status: 'draft', note: args.p_note || '', created_at: now() };
+              papers.push(draft);
+            }
+            tables.training_questions = (tables.training_questions || []).filter(function(q){
+              return !(q.training_id === args.p_training_id && q.kind === kind
+                       && Number(q.version) === Number(draft.version));
+            });
+            const key = {};
+            list.forEach(function(item, i){
+              const qid = String(item.id || (kind + (i + 1)));
+              const options = kind === 'post'
+                ? item.options.map(function(o){ return String(o).trim(); })
+                : item.options.map(function(o, j){
+                    return { id: String.fromCharCode(97 + j), text: String(o).trim() };
+                  });
+              (tables.training_questions = tables.training_questions || []).push({
+                training_id: args.p_training_id, kind: kind, version: draft.version,
+                id: qid, position: i + 1, text: String(item.text).trim(),
+                options: options, marks: Number(item.marks) || 1
+              });
+              const has = item.correct !== null && item.correct !== undefined && String(item.correct) !== '';
+              if(has) key[qid] = Number(item.correct);
+            });
+            tables.answer_keys = (tables.answer_keys || []).filter(function(k){
+              return !(k.training_id === args.p_training_id && (k.kind || 'post') === kind
+                       && Number(k.version || 1) === Number(draft.version));
+            });
+            if(Object.keys(key).length){
+              tables.answer_keys.push({ training_id: args.p_training_id, kind: kind,
+                                        version: draft.version, answer_key: key });
+            }
+            if(args.p_publish){
+              papers.forEach(function(p){
+                if(p.training_id === args.p_training_id && p.kind === kind && p.status === 'published'){
+                  p.status = 'retired';
+                }
+              });
+              draft.status = 'published';
+              draft.published_at = now();
+            }
+            return { data: {
+              training_id: args.p_training_id, kind: kind, version: Number(draft.version),
+              status: draft.status, questions: list.length,
+              published_version: (livePaper(args.p_training_id, kind) || {}).version || null
+            }, error: null };
+          }
+
+          if(name === 'admin_discard_paper_draft'){
+            if(!isAdmin()) return rpcError('not-admin', '42501');
+            const kind = args.p_kind;
+            const papers = tables.training_papers || [];
+            const draft = papers.filter(function(p){
+              return p.training_id === args.p_training_id && p.kind === kind && p.status === 'draft';
+            })[0];
+            if(!draft) return { data: { discarded: false }, error: null };
+            tables.training_papers = papers.filter(function(p){ return p !== draft; });
+            tables.training_questions = (tables.training_questions || []).filter(function(q){
+              return !(q.training_id === args.p_training_id && q.kind === kind
+                       && Number(q.version) === Number(draft.version));
+            });
+            tables.answer_keys = (tables.answer_keys || []).filter(function(k){
+              return !(k.training_id === args.p_training_id && (k.kind || 'post') === kind
+                       && Number(k.version || 1) === Number(draft.version));
+            });
+            return { data: { discarded: true, version: Number(draft.version) }, error: null };
+          }
+
           /* ------------------------------- admin post-test analysis (admin only) */
           if(name === 'admin_post_test_analysis'){
             if(!isAdmin()) return rpcError('not-admin', '42501');
             const t = (tables.trainings || []).filter(function(x){ return x.id === args.p_training_id; })[0];
             if(!t) return rpcError('training-not-found', '23503');
-            const subs = (tables.submissions || []).filter(function(x){ return x.training_id === args.p_training_id; });
+            const live = livePaper(args.p_training_id, 'post');
+            const liveVersion = live ? Number(live.version) : 1;
+            const allSubs = (tables.submissions || []).filter(function(x){ return x.training_id === args.p_training_id; });
+            const subs = allSubs.filter(function(x){
+              return Number(x.paper_version || 1) === liveVersion;
+            });
             const qs = (tables.training_questions || [])
-              .filter(function(q){ return q.training_id === args.p_training_id; })
+              .filter(function(q){
+                return q.training_id === args.p_training_id && (q.kind || 'post') === 'post'
+                  && Number(q.version || 1) === liveVersion;
+              })
               .sort(function(a, b){ return a.position - b.position; });
-            const keyRow = (tables.answer_keys || []).filter(function(k){ return k.training_id === args.p_training_id; })[0];
+            const keyRow = (tables.answer_keys || []).filter(function(k){
+              return k.training_id === args.p_training_id && (k.kind || 'post') === 'post'
+                && Number(k.version || 1) === liveVersion;
+            })[0];
             const key = (keyRow && keyRow.answer_key) || {};
             const questions = qs.map(function(q){
               const options = q.options || [];
@@ -380,7 +616,9 @@ function makeFake(db, opts){
                 correctCount: correct === null ? 0 : (counts[correct] || 0)
               };
             });
-            return { data: { training_id: args.p_training_id, submissions: subs.length, questions: questions }, error: null };
+            return { data: { training_id: args.p_training_id, version: liveVersion,
+                            submissions: allSubs.length, analysed: subs.length,
+                            questions: questions }, error: null };
           }
 
           return rpcError('unknown-rpc:' + name);

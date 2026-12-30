@@ -87,7 +87,8 @@ check(cur.fetchone()[0] == 7, 'sign-up trigger still creates one profile per acc
 # rows that exist (dbtest creates them from auth.users, i.e. after the SQL ran)
 cur.execute("update public.profiles set role='student', official_name='ಹಿಂದಿನ ಹೆಸರು' where id=%s", (OLDADM,))
 cur.execute("update public.profiles set official_name='ಹಿಂದಿನ ಹೆಸರು' where id=%s", (ADMIN,))
-cur.execute(io.open(MIG[-1], encoding='utf-8').read())
+MIG_SECOND_ADMIN = [m for m in MIG if 'second_admin' in m][0]
+cur.execute(io.open(MIG_SECOND_ADMIN, encoding='utf-8').read())
 cur.execute("select role, official_name, status from public.profiles where id=%s", (OLDADM,))
 row = cur.fetchone()
 check(row[0] == 'admin', 'savithakh80@gmail.com is an administrator again', row)
@@ -133,6 +134,10 @@ for path in MIG_STATE:
     cur.execute(io.open(path, encoding='utf-8').read())
 print('applied the pre-test state migration over two pre-existing registrations')
 
+# the papers migration ran before pre_test_attempts existed (dbtest holds that
+# one back), so it is re-applied here — which also proves it is re-runnable
+cur.execute(io.open([m for m in MIG if 'question_papers' in m][0], encoding='utf-8').read())
+
 cur.execute("select status, completed_at, draft from public.pre_test_attempts where user_id=%s", (BF1,))
 row = cur.fetchone()
 check(row is not None and row[0] == 'completed', 'an existing registration with a complete paper is backfilled as completed')
@@ -147,7 +152,7 @@ cur.execute("""insert into public.training_questions (training_id,id,position,te
 as_role(ADMIN)
 cur.execute("select public.admin_save_answer_key('t_ksr', '{\"q1\":\"1\",\"q2\":\"2\"}'::jsonb)")
 cur.execute("reset role")
-cur.execute("select count(*) from public.training_questions")
+cur.execute("select count(*) from public.training_questions where kind='post'")
 check(cur.fetchone()[0] == 2, 'two questions on the test training')
 
 # ---------------------------------------------------------------- registration (regression)
@@ -531,6 +536,239 @@ as_role(ADMIN)
 expect_error('not even an administrator session can read the key table directly',
              "select * from private.training_answer_keys", (), 'permission denied')
 cur.execute("reset role")
+
+
+# ================================================================ question papers
+print('\n-- editable, versioned question papers')
+QP1 = 'aaaaaaaa-0000-0000-0000-000000000001'
+QP2 = 'aaaaaaaa-0000-0000-0000-000000000002'
+QP3 = 'aaaaaaaa-0000-0000-0000-000000000003'
+cur.execute("insert into auth.users (id,email,raw_user_meta_data) values "
+            "(%s,'qp1@example.com','{\"name\":\"ಮೊದಲನೆಯ\"}'),"
+            "(%s,'qp2@example.com','{\"name\":\"ಎರಡನೆಯ\"}'),"
+            "(%s,'qp3@example.com','{\"name\":\"ಮೂರನೆಯ\"}')", (QP1, QP2, QP3))
+cur.execute("""insert into public.trainings (id,title,date,start_date,end_date,published,archived)
+               values ('t_qp','ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ತರಬೇತಿ','20-12-2026','2026-12-20','2026-12-21',true,false)""")
+
+PAPER1 = json.dumps([
+  {"id": "a1", "text": "ಮೊದಲ ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "correct": 0, "marks": 1},
+  {"id": "a2", "text": "ಎರಡನೆಯ ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "correct": 1, "marks": 1}
+])
+PAPER2 = json.dumps([
+  {"id": "b1", "text": "ಮೂರನೆಯ ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "correct": 2, "marks": 1},
+  {"id": "b2", "text": "ನಾಲ್ಕನೆಯ ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "correct": 3, "marks": 1},
+  {"id": "b3", "text": "ಐದನೆಯ ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "correct": 0, "marks": 1}
+])
+
+as_role(ADMIN)
+cur.execute("select public.admin_save_paper('t_qp','post', %s::jsonb, true, 'ಮೊದಲ ಆವೃತ್ತಿ')", (PAPER1,))
+saved = cur.fetchone()[0]
+check(saved['version'] == 1 and saved['status'] == 'published', 'the first paper is written and published', saved)
+cur.execute("select count(*) from public.training_papers where training_id='t_qp' and kind='post' and status='published'")
+check(cur.fetchone()[0] == 1, 'exactly one published post paper')
+
+cur.execute("select public.admin_paper('t_qp','post')")
+adm = cur.fetchone()[0]
+check(adm['published']['version'] == 1, 'the administrator reads the published version', adm['published']['version'])
+check(len(adm['published']['questions']) == 2, 'with both questions', len(adm['published']['questions']))
+check(adm['published']['questions'][0]['correct'] == 0, 'and the correct option')
+check(adm['draft'] is None, 'no draft is left behind')
+
+as_role(QP1)
+cur.execute("select public.paper_for_student('t_qp','post')")
+paper = cur.fetchone()[0]
+check(paper['version'] == 1 and len(paper['questions']) == 2, 'the participant gets the published paper', paper['version'])
+check(all(q['correct'] is None for q in paper['questions']), 'no correct option reaches the participant')
+check(all(len(q['options']) == 4 for q in paper['questions']), 'four options each')
+cur.execute("select public.submit_assessment('t_qp', %s::jsonb, '{}'::jsonb, 'ಮೊದಲನೆಯ', '1', 'qp1@example.com', 1)",
+            (json.dumps({"a1": "0", "a2": "1"}),))
+r1 = cur.fetchone()[0]
+check(r1['paper_version'] == 1 and r1['marks'] == 2, 'the paper is marked against version 1', r1)
+cur.execute("select paper_version, marks_obtained, percentage from public.submissions where student_id=%s", (QP1,))
+before = cur.fetchone()
+check(before[0] == 1, 'the submission stores its paper version', before)
+
+# ---- replace the whole paper
+as_role(ADMIN)
+cur.execute("select public.admin_save_paper('t_qp','post', %s::jsonb, false, 'ಎರಡನೇ ಆವೃತ್ತಿ')", (PAPER2,))
+draft = cur.fetchone()[0]
+check(draft['version'] == 2 and draft['status'] == 'draft', 'a save without publish only writes a draft', draft)
+cur.execute("select public.paper_for_student('t_qp','post')")
+check(cur.fetchone()[0]['version'] == 1, 'the draft does not go live')
+cur.execute("select public.admin_paper('t_qp','post')")
+adm = cur.fetchone()[0]
+check(adm['published']['version'] == 1 and len(adm['published']['questions']) == 2,
+      'the published version still has its two questions')
+check(adm['draft']['version'] == 2 and len(adm['draft']['questions']) == 3, 'the draft holds the new three')
+
+# the older result is untouched while the draft exists
+cur.execute("select paper_version, marks_obtained, percentage from public.submissions where student_id=%s", (QP1,))
+nowq = cur.fetchone()
+check(nowq == before, 'a draft never touches an existing result', (before, nowq))
+cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='post' and version=1")
+check(cur.fetchone()[0] == 2, 'the version 1 snapshot is still there in full')
+
+cur.execute("select public.admin_save_paper('t_qp','post', %s::jsonb, true, 'ಎರಡನೇ ಆವೃತ್ತಿ')", (PAPER2,))
+pub2 = cur.fetchone()[0]
+check(pub2['published_version'] == 2, 'publishing promotes the draft', pub2)
+cur.execute("select status from public.training_papers where training_id='t_qp' and kind='post' and version=1")
+check(cur.fetchone()[0] == 'retired', 'the previous version is retired, not deleted')
+cur.execute("select paper_version, marks_obtained, percentage from public.submissions where student_id=%s", (QP1,))
+check(cur.fetchone() == before, 'the earlier result and its score are unchanged by the new paper')
+
+expect_error('a published paper cannot be edited in place',
+             "update public.training_questions set text='ತಿದ್ದುಪಡಿ' where training_id='t_qp' and kind='post' and version=1",
+             (), 'paper-version-immutable')
+expect_error('a published paper cannot lose a question',
+             "delete from public.training_questions where training_id='t_qp' and kind='post' and version=1",
+             (), 'paper-version-immutable')
+expect_error('nobody can rewrite a paper row through the API',
+             "update public.training_papers set status='published' where training_id='t_qp' and kind='post' and version=1",
+             (), 'permission denied')
+expect_error('the old answer-key entry point refuses a published paper',
+             "select public.admin_save_answer_key('t_qp', '{\"a1\":\"1\"}'::jsonb)", (), 'paper-version-immutable')
+cur.execute("reset role")
+
+# ---- a second participant answers the new paper
+as_role(QP2)
+cur.execute("select public.paper_for_student('t_qp','post')")
+paper = cur.fetchone()[0]
+check(paper['version'] == 2 and len(paper['questions']) == 3, 'the next participant receives the new questions', paper['version'])
+cur.execute("select public.submit_assessment('t_qp', %s::jsonb, '{}'::jsonb, 'ಎರಡನೆಯ', '2', 'qp2@example.com')",
+            (json.dumps({"b1": "2", "b2": "0", "b3": "0"}),))
+r2 = cur.fetchone()[0]
+check(r2['paper_version'] == 2 and r2['correct'] == 2, 'marked against version 2 without being told which', r2)
+cur.execute("reset role")
+# the same guarantees hold even for the database owner: they are triggers, not
+# grants, so a retired version can never be brought back and a key can never be
+# rewritten behind the participants' backs
+expect_error('a retired version cannot be republished, even by the owner',
+             "update public.training_papers set status='published' where training_id='t_qp' and kind='post' and version=1",
+             (), 'paper-version-immutable')
+expect_error('the key of a published version is frozen too',
+             "update private.training_answer_keys set answer_key='{}'::jsonb where training_id='t_qp' and kind='post' and version=1",
+             (), 'paper-version-immutable')
+# a draft version can exist and still never be the one a paper is marked against
+as_role(ADMIN)
+cur.execute("select public.admin_save_paper('t_qp','post', %s::jsonb, false, 'ಕರಡು')", (PAPER1,))
+as_role(QP3)
+expect_error('a draft version can never be marked',
+             "select public.submit_assessment('t_qp', '{}'::jsonb, '{}'::jsonb, 'ಮೂರನೆಯ', '3', 'qp3@example.com', 3)",
+             (), 'paper-not-published')
+cur.execute("reset role")
+as_role(ADMIN)
+cur.execute("select public.admin_discard_paper_draft('t_qp','post')")
+
+# ---- the analysis follows the live paper
+as_role(ADMIN)
+cur.execute("select public.admin_post_test_analysis('t_qp')")
+an = cur.fetchone()[0]
+check(an['version'] == 2 and len(an['questions']) == 3, 'the analysis describes the live paper', an['version'])
+check(an['submissions'] == 2 and an['analysed'] == 1, 'and counts only the papers written on it', (an['submissions'], an['analysed']))
+check(an['questions'][0]['id'] == 'b1', 'the first question is the new one', an['questions'][0]['id'])
+cur.execute("reset role")
+
+# ---- another training is not touched
+cur.execute("select count(*) from public.training_questions where training_id='t_ksr' and kind='post' and version=1")
+check(cur.fetchone()[0] == 2, 'another training keeps its own questions')
+as_role(STU3)
+cur.execute("select public.submit_assessment('t_ksr', %s::jsonb, '{}'::jsonb, 'ಬೇರೆ ತರಬೇತಿ', '3', 'st3@example.com')",
+            (json.dumps({"q1": "1", "q2": "2"}),))
+r3 = cur.fetchone()[0]
+check(r3['marks'] == 2, 'and its own answer key still marks correctly', r3)
+cur.execute("reset role")
+
+# ---- validation
+as_role(ADMIN)
+BAD = json.dumps([{"id": "x1", "text": "ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ"], "correct": 0, "marks": 1}])
+expect_error('three options are refused', "select public.admin_save_paper('t_qp','post', %s::jsonb, false, '')",
+             (BAD,), 'four-options')
+NOKEY = json.dumps([{"id": "x2", "text": "ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "marks": 1}])
+expect_error('a post-test question without a correct option is refused',
+             "select public.admin_save_paper('t_qp','post', %s::jsonb, false, '')", (NOKEY,), 'correct-required')
+expect_error('an empty paper is refused',
+             "select public.admin_save_paper('t_qp','post', '[]'::jsonb, false, '')", (), 'paper-needs-a-question')
+EMPTYOPT = json.dumps([{"id": "x3", "text": "ಪ್ರಶ್ನೆ", "options": ["ಅ", "  ", "ಇ", "ಈ"], "correct": 0, "marks": 1}])
+expect_error('an empty option is refused', "select public.admin_save_paper('t_qp','post', %s::jsonb, false, '')",
+             (EMPTYOPT,), 'empty-option')
+left = cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='post' and version=2").fetchone()[0]
+check(left == 3, 'a refused save leaves the working paper alone', left)
+cur.execute("reset role")
+
+# ---- the pre-test is a paper of its own
+cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='pre' and version=1")
+check(cur.fetchone()[0] == 10, 'every training starts with the ten-question pre-test')
+as_role(QP1)
+cur.execute("select public.paper_for_student('t_qp','pre')")
+pre = cur.fetchone()[0]
+check(pre['version'] == 1 and len(pre['questions']) == 10, 'the participant reads it', pre['version'])
+check(pre['questions'][0]['options'][0]['id'] == 'a', 'with its a/b/c/d option ids', pre['questions'][0]['options'][0])
+check(pre['questions'][0]['correct'] is None, 'and no key')
+cur.execute("select public.start_pre_test('t_qp')")
+check(cur.fetchone()[0]['paper_version'] == 1, 'an attempt pins the pre-test version')
+cur.execute("reset role")
+
+as_role(ADMIN)
+PRE2 = json.dumps([
+  {"id": "p1", "text": "ಹೊಸ ಪೂರ್ವ ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "marks": 1},
+  {"id": "p2", "text": "ಇನ್ನೊಂದು ಪ್ರಶ್ನೆ", "options": ["ಅ", "ಆ", "ಇ", "ಈ"], "marks": 1, "correct": 3}
+])
+cur.execute("select public.admin_save_paper('t_qp','pre', %s::jsonb, true, 'ಹೊಸ ಪೂರ್ವ ಪತ್ರಿಕೆ')", (PRE2,))
+check(cur.fetchone()[0]['published_version'] == 2, 'a new pre-test paper can be published on its own')
+cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='post' and version=2")
+check(cur.fetchone()[0] == 3, 'and the post-test paper is not affected by it')
+cur.execute("select public.admin_paper('t_qp','pre')")
+adp = cur.fetchone()[0]
+check(len(adp['published']['questions']) == 2, 'the new pre-test paper is live', adp['published']['version'])
+check(adp['published']['questions'][1]['correct'] == 3, 'an optional pre-test key is kept for the administrator')
+check(adp['published']['questions'][0]['correct'] is None, 'and a question without one is allowed')
+cur.execute("reset role")
+cur.execute("select paper_version from public.pre_test_attempts where user_id=%s and training_id='t_qp'", (QP1,))
+check(cur.fetchone()[0] == 1, 'the attempt that started earlier keeps its own version')
+
+# ---- draft discard
+as_role(ADMIN)
+cur.execute("select public.admin_save_paper('t_qp','post', %s::jsonb, false, 'ಬಿಸಾಡಬೇಕಾದ ಕರಡು')", (PAPER2,))
+disc = cur.execute("select public.admin_discard_paper_draft('t_qp','post')").fetchone()[0]
+check(disc['discarded'] is True, 'a draft can be thrown away', disc)
+cur.execute("select count(*) from public.training_papers where training_id='t_qp' and kind='post' and status='draft'")
+check(cur.fetchone()[0] == 0, 'the draft is gone')
+cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='post' and version=2")
+check(cur.fetchone()[0] == 3, 'the published paper is untouched by the discard')
+cur.execute("reset role")
+
+# ---- who may call what
+as_role(QP1)
+expect_error('a participant cannot read the full paper with its key',
+             "select public.admin_paper('t_qp','post')", (), 'not-admin')
+expect_error('a participant cannot save a paper',
+             "select public.admin_save_paper('t_qp','post', %s::jsonb, true, '')", (PAPER1,), 'not-admin')
+expect_error('a participant cannot discard a draft',
+             "select public.admin_discard_paper_draft('t_qp','post')", (), 'not-admin')
+cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='post'")
+seen = cur.fetchone()[0]
+check(seen == 3, 'a participant only ever sees the published question rows', seen)
+cur.execute("reset role")
+
+as_role(ADMIN)
+cur.execute("select public.admin_save_paper('t_qp','post', %s::jsonb, false, 'ಕರಡು')", (PAPER1,))
+cur.execute("reset role")
+as_role(QP1)
+cur.execute("select count(*) from public.training_questions where training_id='t_qp' and kind='post'")
+check(cur.fetchone()[0] == 3, 'a draft is invisible to the participant even when it exists')
+cur.execute("reset role")
+as_role(ADMIN)
+cur.execute("select public.admin_discard_paper_draft('t_qp','post')")
+cur.execute("reset role")
+
+cur.execute("select cardinality(proargnames), prosecdef from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
+            " where n.nspname='public' and p.proname in "
+            " ('paper_for_student','admin_paper','admin_save_paper','admin_discard_paper_draft')")
+rows = cur.fetchall()
+check(len(rows) == 4 and all(r[1] for r in rows), 'all four new functions are security definer', rows)
+cur.execute("select has_function_privilege('anon','public.paper_for_student(text,text)','execute'), "
+            "       has_function_privilege('anon','public.admin_save_paper(text,text,jsonb,boolean,text)','execute')")
+check(cur.fetchone() == (False, False), 'anon cannot execute any of them')
 
 print('\n' + ('DB OK' if not fails else 'DB FAILED: ' + ', '.join(fails)))
 sys.exit(1 if fails else 0)

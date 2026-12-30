@@ -610,6 +610,16 @@ body.modal-open{overflow:hidden;}
    18. ADMIN QUESTION EDITOR
    ============================================================ */
 .qedit{border:1px solid var(--line-cool);border-radius:12px;padding:16px;margin-bottom:14px;background:#FCFCFD;}
+/* ---- admin: the question manager (pre-test / post-test, per training) ---- */
+.q-edit{border-color:var(--line-cool);}
+.q-edit .q-opt{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:6px 10px;border:1px solid var(--line-cool);border-radius:9px;background:#fff;}
+.q-edit .q-opt.correct{border-color:var(--green);background:#F3FAF5;}
+.q-opt-key{font-weight:700;color:var(--navy);font-size:13px;min-width:22px;}
+.q-opt-input{flex:1;border:none;background:transparent;font:inherit;font-size:14px;color:var(--ink);padding:4px 2px;}
+.q-opt-input:focus{outline:none;background:#FBFBF7;border-radius:6px;}
+.q-opts{margin-top:10px;}
+.q-edit .field{margin-bottom:10px;}
+
 .qedit-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;}
 .qnum{background:var(--lightblue);color:var(--darkblue);font-weight:700;font-size:12.5px;padding:4px 11px;border-radius:20px;}
 .qedit-tools{display:flex;gap:6px;}
@@ -1390,7 +1400,7 @@ const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, �
 const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-11 · two admin accounts, administrator always Savitha kh';
+const APP_BUILD = '2026-12-12 · editable pre/post papers per training, versioned by publish';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -2231,7 +2241,7 @@ function fbAnswerChips(v){
 }
 
 /* ---- rows -> view shapes ---- */
-function trainingFromRow(row, questions){
+function trainingFromRow(row, questions, paper, preQuestions, preVersion){
   const legacySessions  = Array.isArray(row.feedback_sessions)  ? row.feedback_sessions  : [];
   const legacyQuestions = Array.isArray(row.feedback_questions) ? row.feedback_questions : [];
   /* `date` used to hold the whole period, so it is split before it is used
@@ -2273,6 +2283,20 @@ function trainingFromRow(row, questions){
         marks: Number(q.marks) || 1
       };
     }),
+    /* which version of the post-test paper those questions are: the marking
+       RPC is told, so a paper published while this page is open cannot change
+       what this attempt is scored against */
+    paperVersion: (paper && paper.version) ? Number(paper.version) : null,
+    /* the pre-test paper of this training (published version) */
+    preQuestions: (preQuestions || []).map(function(q){
+      return {
+        id: q.id,
+        text: q.text || '',
+        options: Array.isArray(q.options) ? q.options : [],
+        marks: Number(q.marks) || 1
+      };
+    }),
+    prePaperVersion: preVersion ? Number(preVersion) : null,
     feedback: {
       day: row.feedback_day || '',
       notice: row.feedback_notice || '',
@@ -2345,19 +2369,57 @@ function loadTrainingsForRead(){
     const list = rows || [];
     const ids = list.map(function(r){ return r.id; });
     if(!ids.length){ DB.trainings = []; return DB.trainings; }
-    return sb.from('training_questions')
-      .select('*')
-      .in('training_id', ids)
-      .order('position', { ascending:true })
+    /* Which questions make up a training's paper is decided by
+       public.training_papers: only the *published* version is used here, so a
+       draft the administrator is still editing never reaches anybody.
+       A project that has not run the papers migration has no such table —
+       then every question row is the post-test paper, exactly as before. */
+    let papersOk = true;
+    return sb.from('training_papers').select('*').in('training_id', ids)
       .then(unwrap)
-      .then(function(qs){
-        const byTraining = {};
-        (qs || []).forEach(function(q){
-          if(!byTraining[q.training_id]) byTraining[q.training_id] = [];
-          byTraining[q.training_id].push(q);
+      .catch(function(err){
+        papersOk = false;
+        console.warn('[papers] unavailable', err && (err.message || err.code));
+        return [];
+      })
+      .then(function(papers){
+        DB.papersAvailable = papersOk;
+        const live = {};
+        (papers || []).forEach(function(pp){
+          if(pp.status !== 'published') return;
+          live[pp.training_id + '|' + pp.kind] = Number(pp.version);
         });
-        DB.trainings = list.map(function(r){ return trainingFromRow(r, byTraining[r.id] || []); });
-        return DB.trainings;
+        return sb.from('training_questions')
+          .select('*')
+          .in('training_id', ids)
+          .order('position', { ascending:true })
+          .then(unwrap)
+          .then(function(qs){
+            const box = {};
+            list.forEach(function(r){
+              box[r.id] = { post:[], pre:[], legacy:[], postVersion:null, preVersion:null };
+            });
+            (qs || []).forEach(function(q){
+              const b = box[q.training_id];
+              if(!b) return;
+              const kind = q.kind === 'pre' ? 'pre' : 'post';
+              const version = q.version == null ? null : Number(q.version);
+              /* no papers table (or a row written straight into the table by
+                 an older page): keep the old behaviour */
+              if(!DB.papersAvailable || version === null){ b.legacy.push(q); return; }
+              if(version !== live[q.training_id + '|' + kind]) return;
+              b[kind].push(q);
+              if(kind === 'pre') b.preVersion = version;
+              else b.postVersion = version;
+            });
+            DB.trainings = list.map(function(r){
+              const b = box[r.id];
+              const post = b.post.length ? b.post : b.legacy;
+              return trainingFromRow(r, post, { version: b.postVersion },
+                                     b.pre, b.preVersion);
+            });
+            return DB.trainings;
+          });
       });
   });
 }
@@ -2659,7 +2721,9 @@ const ADM = {
   postQuery: '', postFilter: 'all',
   fbTraining: '', fbQuery: '',
   certListFilter: 'all', certListQuery: '',
-  analysis: null, analysisFor: '', analysisBusy: false, analysisError: ''
+  analysis: null, analysisFor: '', analysisBusy: false, analysisError: '',
+  /* the question manager: null while it is closed */
+  q: null
 };
 
 /* ------------------------------------------------------------
@@ -2917,6 +2981,55 @@ function regAdminRowsHtml(){
 /* ------------------------------------------------------------
    2. PRE-TEST — the paper before the training
    ------------------------------------------------------------ */
+/* The paper a registration was actually answered on is the snapshot stored
+   with the answer (question text + chosen option text). Only when that is
+   missing — or when the training's paper has more questions than the
+   participant answered — does the training's current paper, or the built-in
+   one, stand in. */
+function admPrePaperFor(trainingId){
+  const t = trainingId ? getTraining(trainingId) : null;
+  if(t && t.preQuestions && t.preQuestions.length) return t.preQuestions;
+  return PRE_TEST_QUESTIONS;
+}
+function admPreSnapshot(reg){
+  const list = (reg && reg.preAssessment) || [];
+  const paper = admPrePaperFor(reg && reg.trainingId);
+  const answerOf = function(a){
+    return (a && (a.optionText || a.option_text || a.answer)) || '';
+  };
+  const used = [];
+  const out = paper.map(function(q, i){
+    const byId = list.filter(function(a){
+      return a && (String(a.qid) === String(q.id) || String(a.questionId) === String(q.id));
+    })[0];
+    const hit = byId || list[i] || null;
+    if(hit && used.indexOf(hit) === -1) used.push(hit);
+    return {
+      id: q.id,
+      /* the text stored with the answer is the one that was on screen */
+      text: (hit && (hit.question || hit.text)) || q.text || '',
+      options: q.options || [],
+      __answer: answerOf(hit)
+    };
+  });
+  /* an answer that belongs to a paper this training no longer has (it was
+     replaced) is still shown rather than silently dropped */
+  list.forEach(function(a, i){
+    if(!a || used.indexOf(a) !== -1) return;
+    used.push(a);
+    out.push({
+      id: a.qid || a.questionId || ('extra' + i),
+      text: a.question || a.text || '',
+      options: [],
+      __answer: answerOf(a)
+    });
+  });
+  return out;
+}
+function admPreQuestionCount(row){
+  return admPreSnapshot(row && row.reg).length;
+}
+
 function admPreRows(roster){
   const q = ADM.preQuery, f = ADM.preFilter;
   return roster.filter(function(r){
@@ -2939,7 +3052,7 @@ function admPreRowsHtml(roster){
       '<td>' + esc(r.kgid || '—') + '</td>' +
       '<td>' + esc(r.email || '—') + '</td>' +
       '<td>' + admStatusBadge(admPreStatus(r)) + '</td>' +
-      '<td>' + answered + ' / ' + PRE_TEST_QUESTIONS.length + '</td>' +
+      '<td>' + answered + ' / ' + admPreQuestionCount(r) + '</td>' +
       '<td>' + esc(r.attempt && r.attempt.startedAt ? regDateTimeText(r.attempt.startedAt) : '—') + '</td>' +
       '<td>' + esc(r.attempt && r.attempt.completedAt ? regDateTimeText(r.attempt.completedAt) : '—') + '</td>' +
       '<td><button class="btn btn-ghost btn-sm" data-action="adm-pre-view" data-user="' + esc(r.userId) +
@@ -2995,6 +3108,7 @@ function admPreTestSection(){
   '</table></div>';
 
   return admHead('ಪೂರ್ವ ಪರೀಕ್ಷೆ', 'ತರಬೇತಿಗೆ ಮೊದಲು ಬರೆದ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ — ಯಾರು ಬಂದರು, ಯಾರು ಬಾಕಿ ಇದ್ದಾರೆ', tools) +
+    admQEntry('pre') +
     cards +
     '<div class="card">' + filters + table +
       '<div class="adm-table-note">ಪೂರ್ವ ಪರೀಕ್ಷೆಗೆ ಅಂಕ ನೀಡುವುದಿಲ್ಲ ಮತ್ತು ಉತ್ತರ ಕೀ ಇಲ್ಲ — ಇದು ತರಬೇತಿಗೆ ಮೊದಲಿನ ಜ್ಞಾನದ ಸ್ಥಿತಿಯನ್ನು ದಾಖಲಿಸುತ್ತದೆ. ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿದ ಸಂಖ್ಯೆಯನ್ನು ಮಾತ್ರ ಇಲ್ಲಿ ತೋರಿಸಲಾಗಿದೆ.</div>' +
@@ -3022,11 +3136,9 @@ function admPreTestView(userId, trainingId){
     return '<div class="rv-row"><span class="k">' + esc(kv[0]) + '</span><span class="v">' + esc(kv[1] || '—') + '</span></div>';
   }).join('') + '</div>';
 
-  const answered = (reg && reg.preAssessment) || [];
-  const questions = PRE_TEST_QUESTIONS.map(function(q, i){
-    const hit = answered.filter(function(a){ return a && (a.qid === q.id || a.questionId === q.id); })[0] ||
-                answered[i] || null;
-    const text = hit ? (hit.optionText || hit.option_text || hit.answer || '') : '';
+  const snapshot = admPreSnapshot(reg);
+  const questions = snapshot.map(function(q, i){
+    const text = q.__answer || '';
     return '<div class="rv-q"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) +
       '<div class="' + (text ? 'a' : '') + '">' + esc(text || 'ಉತ್ತರಿಸಿಲ್ಲ') + '</div></div>';
   }).join('');
@@ -3034,7 +3146,7 @@ function admPreTestView(userId, trainingId){
   const timing = [
     ['ಪ್ರಾರಂಭಿಸಿದ ದಿನಾಂಕ', row.attempt && row.attempt.startedAt ? regDateTimeText(row.attempt.startedAt) : '—'],
     ['ಪೂರ್ಣಗೊಂಡ ದಿನಾಂಕ', row.attempt && row.attempt.completedAt ? regDateTimeText(row.attempt.completedAt) : '—'],
-    ['ಉತ್ತರಿಸಿದ ಪ್ರಶ್ನೆಗಳು', admPreAnswered(row) + ' / ' + PRE_TEST_QUESTIONS.length]
+    ['ಉತ್ತರಿಸಿದ ಪ್ರಶ್ನೆಗಳು', admPreAnswered(row) + ' / ' + admPreQuestionCount(row)]
   ];
 
   openModal(
@@ -3146,6 +3258,7 @@ function admPostTestSection(){
   '</div>';
 
   return admHead('ಅಂತ್ಯ ಪರೀಕ್ಷೆ', 'ತರಬೇತಿಯ ನಂತರದ ಮೌಲ್ಯಮಾಪನ — ಅಂಕ, ಸರಿ ಉತ್ತರಗಳು ಮತ್ತು ಪ್ರಶ್ನೆ ಮಟ್ಟದ ವಿಶ್ಲೇಷಣೆ', tools) +
+    admQEntry('post') +
     cards +
     '<div class="card">' + filters + table + '</div>' +
     analysis;
@@ -3171,7 +3284,10 @@ function admAnalysisHtml(data){
       '</div>' + opts +
     '</div>';
   }).join('');
-  return '<div class="small muted" style="margin-bottom:6px;">ಒಟ್ಟು ಸಲ್ಲಿಕೆಗಳು: ' + total + ' · ಪ್ರಶ್ನೆಗಳು: ' + data.questions.length + '</div>' + body;
+  return '<div class="small muted" style="margin-bottom:6px;">ಒಟ್ಟು ಸಲ್ಲಿಕೆಗಳು: ' + total +
+    (data.analysed !== undefined && Number(data.analysed) !== total
+      ? ' · ಈ ಆವೃತ್ತಿಯ (v' + (data.version || 1) + ') ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಮೇಲೆ ' + Number(data.analysed) : '') +
+    ' · ಪ್ರಶ್ನೆಗಳು: ' + data.questions.length + '</div>' + body;
 }
 function admAnalysisError(err){
   const msg = String((err && (err.message || err.code)) || err || '');
@@ -3706,6 +3822,14 @@ function admExportPreTest(){
   const tid = admTrainingId();
   const roster = admRoster(tid);
   const rows = roster.filter(function(r){ return admPreStatus(r) !== 'not_started'; });
+  /* the paper differs per training, so the report carries the widest set:
+     question n of each row is the nth question of that row's own paper */
+  let paperSize = 0;
+  (tid ? [tid] : admTrainings().map(function(t){ return t.id; })).forEach(function(id){
+    paperSize = Math.max(paperSize, admPrePaperFor(id).length);
+  });
+  rows.forEach(function(r){ paperSize = Math.max(paperSize, admPreQuestionCount(r)); });
+  paperSize = Math.max(paperSize, 1);
   const columns = [
     { h:'ಕ್ರ.ಸಂ.', w:8, num:true, get:function(r, i){ return String(i + 1); } },
     { h:'ಹೆಸರು', w:30, get:function(r){ return r.name; } },
@@ -3714,16 +3838,21 @@ function admExportPreTest(){
     { h:'ತರಬೇತಿ', w:34, get:function(r, i){ return r.__training; } },
     { h:'ಸ್ಥಿತಿ', w:20, get:function(r){ return preTestLabel(admPreStatus(r)); } },
     { h:'ಉತ್ತರಿಸಿದ ಪ್ರಶ್ನೆಗಳು', w:16, num:true, get:function(r){ return admPreAnswered(r); } },
-    { h:'ಒಟ್ಟು ಪ್ರಶ್ನೆಗಳು', w:14, num:true, get:function(r){ return PRE_TEST_QUESTIONS.length; } }
+    { h:'ಒಟ್ಟು ಪ್ರಶ್ನೆಗಳು', w:14, num:true, get:function(r){ return admPreQuestionCount(r); } },
+    { h:'ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಆವೃತ್ತಿ', w:16, num:true, get:function(r){
+      const t = getTraining(r.trainingId);
+      return t && t.prePaperVersion ? String(t.prePaperVersion) : '';
+    } }
   ];
-  PRE_TEST_QUESTIONS.forEach(function(q, i){
-    columns.push({ h:'Q' + (i + 1), w:28, get:function(r){
-      const list = (r.reg && r.reg.preAssessment) || [];
-      const hit = list.filter(function(a){ return a && (a.qid === q.id || a.questionId === q.id); })[0] || list[i];
-      if(!hit) return '';
-      return hit.optionText || hit.option_text || hit.answer || '';
-    } });
-  });
+  for(let qi = 0; qi < paperSize; qi++){
+    (function(index){
+      columns.push({ h:'Q' + (index + 1), w:28, get:function(r){
+        const snap = admPreSnapshot(r.reg);
+        const hit = snap[index];
+        return hit ? (hit.__answer || '') : '';
+      } });
+    })(qi);
+  }
   columns.push({ h:'ಪ್ರಾರಂಭಿಸಿದ ದಿನಾಂಕ', w:20, get:function(r){ return r.attempt ? regDateTimeText(r.attempt.startedAt) : ''; } });
   columns.push({ h:'ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ', w:20, get:function(r){ return r.attempt ? regDateTimeText(r.attempt.completedAt) : ''; } });
 
@@ -3895,6 +4024,504 @@ function bindAdmCertList(){
 }
 
 /* ============================================================
+   ADMIN — QUESTION MANAGEMENT (per training, per paper)
+   ------------------------------------------------------------
+   The Principal edits a training's pre-test and post-test papers
+   separately. What the editor writes is a *draft* version
+   (public.training_papers.kind/version/status). Publishing is a
+   separate, explicit step:
+
+     save    → writes the draft; students keep the paper they have
+     publish → retires the live version and puts the draft live, so
+               the next attempt gets the new questions
+
+   Nothing that has already been answered can move: a published
+   version is frozen in the database (triggers), old submissions
+   keep the version they were marked against, and the analysis
+   reads the live version only. All of it happens inside
+   security definer RPCs — the answer key never reaches the page
+   for a participant, and the RPCs refuse anybody who is not an
+   administrator.
+   ============================================================ */
+
+const ADM_Q_KIND = { pre:'ಪೂರ್ವ ಪರೀಕ್ಷೆ', post:'ಅಂತ್ಯ ಪರೀಕ್ಷೆ' };
+
+function admQKindLabel(kind){ return ADM_Q_KIND[kind] || ADM_Q_KIND.post; }
+function admQBlank(){
+  return { id:'', text:'', options:['','','',''], correct:null, marks:1 };
+}
+function admQTraining(){
+  return ADM.q ? getTraining(ADM.q.trainingId) : null;
+}
+function admQError(err){
+  const m = String((err && (err.message || err.error_description || err.code)) || '');
+  if(m.indexOf('not-admin') >= 0) return 'ಈ ವಿಭಾಗ ನಿರ್ವಾಹಕರಿಗೆ ಮಾತ್ರ.';
+  if(m.indexOf('four-options') >= 0) return 'ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ನಾಲ್ಕು ಆಯ್ಕೆಗಳು ಬೇಕು.';
+  if(m.indexOf('correct-required') >= 0) return 'ಅಂತ್ಯ ಪರೀಕ್ಷೆಯ ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ಸರಿಯಾದ ಉತ್ತರ ಆಯ್ಕೆ ಮಾಡಿ.';
+  if(m.indexOf('empty-text') >= 0) return 'ಪ್ರಶ್ನೆ ಪಠ್ಯ ಖಾಲಿ ಇದೆ.';
+  if(m.indexOf('empty-option') >= 0) return 'ಒಂದು ಆಯ್ಕೆ ಖಾಲಿ ಇದೆ.';
+  if(m.indexOf('marks-required') >= 0) return 'ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ಕನಿಷ್ಠ 1 ಅಂಕ ನೀಡಿ.';
+  if(m.indexOf('paper-needs-a-question') >= 0) return 'ಕನಿಷ್ಠ ಒಂದು ಪ್ರಶ್ನೆ ಅಗತ್ಯ.';
+  if(m.indexOf('paper-version-immutable') >= 0) return 'ಪ್ರಕಟಿತ ಪ್ರಶ್ನೆಪತ್ರಿಕೆಯನ್ನು ಬದಲಿಸಲು ಆಗುವುದಿಲ್ಲ.';
+  if(m.indexOf('paper-not-published') >= 0) return 'ಈ ತರಬೇತಿಗೆ ಪ್ರಕಟಿತ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಇಲ್ಲ.';
+  return 'ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ — ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+}
+
+/* ---- open / close -------------------------------------------------- */
+function admQOpen(trainingId, kind){
+  if(!trainingId){
+    toast('ಮೊದಲು ಒಂದು ತರಬೇತಿ ಆಯ್ಕೆಮಾಡಿ.', 'error');
+    return;
+  }
+  ADM.q = {
+    trainingId: String(trainingId),
+    kind: kind === 'pre' ? 'pre' : 'post',
+    loading: true, busy: false, error: '', message: '', messageType: '',
+    published: null, draft: null, versions: [], inProgress: 0, submissions: 0,
+    questions: [], source: 'none', dirty: false, confirmPublish: false, confirmDiscard: false,
+    openFrom: state.adminSection || 'posttest'
+  };
+  render();
+  window.scrollTo({ top:0, behavior:'smooth' });
+  admQLoad();
+}
+function admQClose(){
+  if(ADM.q && ADM.q.dirty){
+    ADM.q.confirmLeave = true;
+    ADM.q.confirmPublish = false;
+    ADM.q.confirmDiscard = false;
+    render();
+    return;
+  }
+  ADM.q = null;
+  render();
+}
+function admQLoad(){
+  const q = ADM.q;
+  if(!q) return;
+  q.loading = true;
+  q.error = '';
+  render();
+  sb.rpc('admin_paper', { p_training_id: q.trainingId, p_kind: q.kind })
+    .then(function(res){ if(res.error) throw res.error; return res.data || {}; })
+    .then(function(data){
+      if(!ADM.q || ADM.q.trainingId !== q.trainingId || ADM.q.kind !== q.kind) return;
+      ADM.q.published = data.published || null;
+      ADM.q.draft = data.draft || null;
+      ADM.q.versions = data.versions || [];
+      ADM.q.inProgress = Number(data.in_progress) || 0;
+      ADM.q.submissions = Number(data.submissions) || 0;
+      ADM.q.attempts = Number(data.attempts) || 0;
+      const source = data.draft || data.published;
+      ADM.q.source = data.draft ? 'draft' : (data.published ? 'published' : 'none');
+      ADM.q.questions = admQFromPaper(source);
+      if(!ADM.q.questions.length) ADM.q.questions = [admQBlank()];
+      ADM.q.loading = false;
+      ADM.q.dirty = false;
+      render();
+    })
+    .catch(function(err){
+      if(!ADM.q) return;
+      ADM.q.loading = false;
+      ADM.q.error = admQError(err);
+      render();
+    });
+}
+function admQFromPaper(paper){
+  const list = (paper && paper.questions) || [];
+  return list.map(function(x){
+    const opts = (x.options || []).map(function(o){
+      return (o && typeof o === 'object') ? String(o.text || '') : String(o == null ? '' : o);
+    });
+    while(opts.length < 4) opts.push('');
+    return {
+      id: x.id || '',
+      text: x.text || '',
+      options: opts.slice(0, 4),
+      correct: (x.correct === null || x.correct === undefined) ? null : Number(x.correct),
+      marks: Number(x.marks) || 1
+    };
+  });
+}
+
+/* ---- editing ------------------------------------------------------- */
+function admQTotalMarks(){
+  return (ADM.q ? ADM.q.questions : []).reduce(function(n, q){ return n + (Number(q.marks) || 0); }, 0);
+}
+function admQValidate(){
+  const q = ADM.q;
+  const errs = [];
+  if(!q) return ['—'];
+  const list = q.questions || [];
+  if(!list.length) errs.push('ಕನಿಷ್ಠ ಒಂದು ಪ್ರಶ್ನೆ ಅಗತ್ಯ.');
+  list.forEach(function(item, i){
+    if(!str(item.text).trim()) errs.push('ಪ್ರಶ್ನೆ ' + (i + 1) + ': ಪ್ರಶ್ನೆ ಪಠ್ಯ ಅಗತ್ಯ.');
+    (item.options || []).forEach(function(o, j){
+      if(!str(o).trim()) errs.push('ಪ್ರಶ್ನೆ ' + (i + 1) + ': ಆಯ್ಕೆ ' + 'ABCD'[j] + ' ಖಾಲಿ ಇದೆ.');
+    });
+    if(q.kind === 'post' && (item.correct === null || item.correct === undefined || item.correct === '')){
+      errs.push('ಪ್ರಶ್ನೆ ' + (i + 1) + ': ಸರಿಯಾದ ಉತ್ತರ ಆಯ್ಕೆಮಾಡಿ.');
+    }
+    if(!(Number(item.marks) > 0)) errs.push('ಪ್ರಶ್ನೆ ' + (i + 1) + ': ಅಂಕ 1 ಅಥವಾ ಹೆಚ್ಚು ಇರಬೇಕು.');
+  });
+  return errs;
+}
+function admQSave(publish){
+  const q = ADM.q;
+  if(!q || q.busy) return;
+  const errs = admQValidate();
+  if(errs.length){
+    q.message = errs.join(' • ');
+    q.messageType = 'error';
+    q.confirmPublish = false;
+    render();
+    toast('ದಯವಿಟ್ಟು ದೋಷಗಳನ್ನು ಸರಿಪಡಿಸಿ.', 'error');
+    return;
+  }
+  const payload = q.questions.map(function(item, i){
+    return {
+      id: item.id || ('q' + (i + 1)),
+      text: str(item.text).trim(),
+      options: item.options.map(function(o){ return str(o).trim(); }),
+      marks: Number(item.marks) || 1,
+      correct: (item.correct === null || item.correct === undefined || item.correct === '')
+        ? null : Number(item.correct)
+    };
+  });
+  q.busy = true;
+  q.message = publish ? 'ಪ್ರಕಟಿಸಲಾಗುತ್ತಿದೆ…' : 'ಉಳಿಸಲಾಗುತ್ತಿದೆ…';
+  q.messageType = 'ok';
+  render();
+  sb.rpc('admin_save_paper', {
+    p_training_id: q.trainingId,
+    p_kind: q.kind,
+    p_questions: payload,
+    p_publish: !!publish,
+    p_note: publish ? 'Published from the dashboard' : 'Draft from the dashboard'
+  })
+    .then(function(res){ if(res.error) throw res.error; return res.data || {}; })
+    .then(function(data){
+      if(!ADM.q) return;
+      ADM.q.busy = false;
+      ADM.q.dirty = false;
+      ADM.q.confirmPublish = false;
+      const version = data.version;
+      ADM.q.message = publish
+        ? 'ಆವೃತ್ತಿ ' + version + ' ಪ್ರಕಟವಾಗಿದೆ — ಮುಂದಿನ ಪ್ರಯತ್ನಗಳಿಗೆ ಇದೇ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ.'
+        : 'ಆವೃತ್ತಿ ' + version + ' ಕರಡು ಉಳಿಸಲಾಗಿದೆ — ಪ್ರಕಟಿಸುವವರೆಗೆ ಶಿಬಿರಾರ್ಥಿಗಳಿಗೆ ಹಳೆಯದೇ ಕಾಣುತ್ತದೆ.';
+      ADM.q.messageType = 'ok';
+      return reloadPortalData().then(function(){
+        if(ADM.q) ADM.q.loading = false;
+        admQLoad();
+      });
+    })
+    .catch(function(err){
+      if(!ADM.q) return;
+      ADM.q.busy = false;
+      ADM.q.message = admQError(err);
+      ADM.q.messageType = 'error';
+      render();
+      toast(ADM.q.message, 'error');
+    });
+}
+function admQDiscardDraft(){
+  const q = ADM.q;
+  if(!q || q.busy) return;
+  q.busy = true;
+  q.confirmDiscard = false;
+  render();
+  sb.rpc('admin_discard_paper_draft', { p_training_id: q.trainingId, p_kind: q.kind })
+    .then(function(res){ if(res.error) throw res.error; return res.data || {}; })
+    .then(function(){
+      if(!ADM.q) return;
+      ADM.q.busy = false;
+      ADM.q.dirty = false;
+      ADM.q.message = 'ಕರಡು ತೆಗೆದುಹಾಕಲಾಗಿದೆ — ಪ್ರಕಟಿತ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಹಾಗೆಯೇ ಇದೆ.';
+      ADM.q.messageType = 'ok';
+      admQLoad();
+    })
+    .catch(function(err){
+      if(!ADM.q) return;
+      ADM.q.busy = false;
+      ADM.q.message = admQError(err);
+      ADM.q.messageType = 'error';
+      render();
+    });
+}
+
+/* ---- structural edits ---------------------------------------------- */
+function admQMove(i, dir){
+  const list = ADM.q && ADM.q.questions;
+  if(!list) return;
+  const j = i + dir;
+  if(i < 0 || j < 0 || i >= list.length || j >= list.length) return;
+  const tmp = list[i];
+  list[i] = list[j];
+  list[j] = tmp;
+  ADM.q.dirty = true;
+  ADM.q.message = '';
+  render();
+}
+function admQRemove(i){
+  const list = ADM.q && ADM.q.questions;
+  if(!list || i < 0 || i >= list.length) return;
+  list.splice(i, 1);
+  if(!list.length) list.push(admQBlank());
+  ADM.q.dirty = true;
+  ADM.q.message = '';
+  render();
+}
+function admQAdd(){
+  const list = ADM.q && ADM.q.questions;
+  if(!list) return;
+  list.push(admQBlank());
+  ADM.q.dirty = true;
+  ADM.q.message = '';
+  render();
+  const boxes = document.querySelectorAll('[data-qf="text"]');
+  if(boxes.length) boxes[boxes.length - 1].focus();
+}
+/* ---- the screen ---------------------------------------------------- */
+function admQuestionManager(){
+  const q = ADM.q;
+  if(!q) return '';
+  const t = admQTraining();
+  const back = '<button type="button" class="btn btn-ghost" data-action="adm-q-close">← ಹಿಂದೆ</button>';
+
+  if(q.loading){
+    return admHead('ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆ — ' + admQKindLabel(q.kind), t ? t.title : q.trainingId, back) +
+      '<div class="card"><div class="table-empty">ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…</div></div>';
+  }
+  if(q.error){
+    return admHead('ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆ — ' + admQKindLabel(q.kind), t ? t.title : q.trainingId, back) +
+      '<div class="card"><div class="form-msg error show">' + esc(q.error) + '</div>' +
+        '<div class="row" style="margin-top:12px;"><button class="btn btn-primary" data-action="adm-q-reload">ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ</button></div>' +
+      '</div>';
+  }
+
+  const publishedVersion = q.published ? q.published.version : null;
+  const draftVersion = q.draft ? q.draft.version : null;
+
+  /* ---- state banner ---- */
+  const stateBits = [];
+  stateBits.push(publishedVersion
+    ? '<span class="badge green">ಪ್ರಕಟಿತ: ಆವೃತ್ತಿ ' + publishedVersion + '</span>'
+    : '<span class="badge red">ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ</span>');
+  if(draftVersion) stateBits.push('<span class="badge gold">ಕರಡು: ಆವೃತ್ತಿ ' + draftVersion + '</span>');
+  if(q.source === 'draft') stateBits.push('<span class="badge blue">ನೀವು ಈಗ ಕರಡು ಸಂಪಾದಿಸುತ್ತಿದ್ದೀರಿ</span>');
+
+  let warn = '';
+  if(q.inProgress > 0){
+    warn = '<div class="form-msg show" style="margin-top:12px;background:#FFF8E6;border-color:#F0DCA8;">' +
+      'ಈ ತರಬೇತಿಯಲ್ಲಿ <b>' + q.inProgress + '</b> ಜನ ಪೂರ್ವ ಪರೀಕ್ಷೆ ಬರೆಯುತ್ತಿದ್ದಾರೆ. ಅವರು ಈಗಿನ ಪ್ರಶ್ನೆಪತ್ರಿಕೆಯನ್ನೇ ಮುಂದುವರಿಸುತ್ತಾರೆ — ' +
+      'ಹೊಸ ಪತ್ರಿಕೆ ಪ್ರಕಟವಾದರೆ ಅದು <b>ಮುಂದಿನ</b> ಪ್ರಯತ್ನಗಳಿಗೆ ಮಾತ್ರ ಅನ್ವಯವಾಗುತ್ತದೆ.</div>';
+  }
+  if(q.kind === 'post' && q.submissions > 0){
+    warn += '<div class="form-msg show" style="margin-top:12px;background:#F7F5EF;border-color:#E3E0D6;">' +
+      'ಈ ತರಬೇತಿಯಲ್ಲಿ <b>' + q.submissions + '</b> ಅಂತ್ಯ ಪರೀಕ್ಷೆ ಈಗಾಗಲೇ ಸಲ್ಲಿಕೆಯಾಗಿವೆ. ಅವುಗಳ ಅಂಕಗಳು, ಸರಿ/ತಪ್ಪು ಮತ್ತು ಪ್ರಶ್ನೆಗಳು ಬದಲಾಗುವುದಿಲ್ಲ — ' +
+      'ಹೊಸ ಪತ್ರಿಕೆ ಹೊಸ ಪ್ರಯತ್ನಗಳಿಗೆ ಮಾತ್ರ.</div>';
+  }
+
+  const head = admHead(
+    'ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆ — ' + admQKindLabel(q.kind),
+    (t ? t.title : q.trainingId) + ' · ಪ್ರತಿ ತರಬೇತಿಗೂ ಬೇರೆ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ',
+    back
+  );
+
+  const summary =
+    '<div class="card" style="margin-bottom:16px;">' +
+      '<div class="card-head" style="margin-bottom:8px;">' +
+        '<div><h3 style="margin:0;">' + esc(t ? t.title : q.trainingId) + '</h3>' +
+          '<div class="small muted">' + esc(admQKindLabel(q.kind)) + ' · ಪ್ರಶ್ನೆಗಳು ' +
+            (q.questions || []).length + ' · ಒಟ್ಟು ಅಂಕಗಳು <b id="admQTotal">' + admQTotalMarks() + '</b></div></div>' +
+        '<div class="row" style="gap:8px;">' + stateBits.join('') + '</div>' +
+      '</div>' +
+      warn +
+      (q.message ? '<div class="form-msg show ' + (q.messageType === 'error' ? 'error' : '') + '" style="margin-top:12px;">' + esc(q.message) + '</div>' : '') +
+      '<div class="adm-table-note" style="margin-top:10px;">' +
+        (q.kind === 'pre'
+          ? 'ಪೂರ್ವ ಪರೀಕ್ಷೆಗೆ ಅಂಕ ನೀಡುವುದಿಲ್ಲ — ಸರಿಯಾದ ಉತ್ತರ ಆಯ್ಕೆಮಾಡುವುದು ಐಚ್ಛಿಕ (ನಿರ್ವಾಹಕರ ವಿಶ್ಲೇಷಣೆಗೆ ಮಾತ್ರ).'
+          : 'ಅಂತ್ಯ ಪರೀಕ್ಷೆ: ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ಸರಿಯಾದ ಉತ್ತರ ಕಡ್ಡಾಯ. ಈ ಕೀ ಶಿಬಿರಾರ್ಥಿಗಳ ಬ್ರೌಸರ್‌ಗೆ ಎಂದಿಗೂ ಹೋಗುವುದಿಲ್ಲ.') +
+        ' ಸಂಪಾದಿಸಿ ಉಳಿಸಿದರೆ ಅದು <b>ಕರಡು</b>; “ಪ್ರಕಟಿಸಿ” ಒತ್ತಿದಾಗ ಮಾತ್ರ ಶಿಬಿರಾರ್ಥಿಗಳಿಗೆ ಹೊಸ ಪತ್ರಿಕೆ ಸಿಗುತ್ತದೆ.' +
+      '</div>' +
+    '</div>';
+
+  /* ---- the question cards ---- */
+  const cards = (q.questions || []).map(function(item, i){
+    const opts = item.options || ['','','',''];
+    const optionRows = [0,1,2,3].map(function(j){
+      const checked = Number(item.correct) === j;
+      return '<label class="q-opt' + (checked ? ' correct' : '') + '">' +
+        '<input type="radio" name="admQCorrect' + i + '" data-q="' + i + '" data-qcorrect="' + j + '" value="' + j + '"' +
+          (checked ? ' checked' : '') + '>' +
+        '<span class="q-opt-key">' + 'ABCD'[j] + ')</span>' +
+        '<input type="text" class="q-opt-input" data-q="' + i + '" data-qopt="' + j + '" value="' + esc(opts[j]) + '" placeholder="ಆಯ್ಕೆ ' + 'ABCD'[j] + '">' +
+      '</label>';
+    }).join('');
+
+    return '<div class="card q-edit" data-qi="' + i + '">' +
+      '<div class="card-head" style="margin-bottom:10px;">' +
+        '<div class="row" style="gap:10px;align-items:center;">' +
+          '<span class="q-num">' + (i + 1) + '</span>' +
+          '<span class="small muted">ಪ್ರಶ್ನೆ ' + (i + 1) + '</span>' +
+        '</div>' +
+        '<div class="row" style="gap:6px;">' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-up" data-i="' + i + '" title="ಮೇಲೆ ಸರಿಸಿ"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-down" data-i="' + i + '" title="ಕೆಳಗೆ ಸರಿಸಿ"' + (i === q.questions.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-preview" data-i="' + i + '">ಮುನ್ನೋಟ</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-del" data-i="' + i + '" title="ಈ ಪ್ರಶ್ನೆಯನ್ನು ತೆಗೆದುಹಾಕಿ">✕ ತೆಗೆದುಹಾಕಿ</button>' +
+        '</div>' +
+      '</div>' +
+      '<label class="field"><span>ಪ್ರಶ್ನೆ ಪಠ್ಯ</span>' +
+        '<textarea rows="3" class="q-big" data-q="' + i + '" data-qf="text" placeholder="ಇಲ್ಲಿ ಕನ್ನಡ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ…">' + esc(item.text) + '</textarea>' +
+      '</label>' +
+      '<div class="q-opts">' + optionRows + '</div>' +
+      '<div class="row" style="gap:16px;align-items:flex-end;margin-top:10px;">' +
+        '<label class="field" style="max-width:140px;margin:0;"><span>ಅಂಕಗಳು</span>' +
+          '<input type="number" min="1" max="100" data-q="' + i + '" data-qmarks value="' + (item.marks || 1) + '"></label>' +
+        '<div class="small muted">' +
+          (q.kind === 'pre'
+            ? (item.correct === null || item.correct === undefined
+                ? 'ಸರಿಯಾದ ಉತ್ತರ ಆಯ್ಕೆಮಾಡಿಲ್ಲ (ಐಚ್ಛಿಕ)'
+                : 'ಸರಿಯಾದ ಉತ್ತರ: ' + 'ABCD'[Number(item.correct)])
+            : 'ಸರಿಯಾದ ಉತ್ತರ: <b>' + (item.correct === null || item.correct === undefined ? '— ಆಯ್ಕೆಮಾಡಿ —' : 'ABCD'[Number(item.correct)]) + '</b>') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  /* ---- actions ---- */
+  let confirmBox = '';
+  if(q.confirmPublish){
+    confirmBox = '<div class="form-msg show" style="margin-top:12px;background:#FFF8E6;border-color:#F0DCA8;">' +
+      'ಖಚಿತವೇ? ಆವೃತ್ತಿ <b>' + (draftVersion || '?') + '</b> ಪ್ರಕಟವಾದರೆ ಶಿಬಿರಾರ್ಥಿಗಳು ಮುಂದಿನದರಿಂದ <b>ಈ ಹೊಸ ಪ್ರಶ್ನೆಗಳನ್ನೇ</b> ನೋಡುತ್ತಾರೆ. ' +
+      'ಹಿಂದಿನ ಸಲ್ಲಿಕೆಗಳಿಗೆ ಏನೂ ಆಗುವುದಿಲ್ಲ.' +
+      '<div class="row" style="margin-top:10px;gap:8px;">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="adm-q-publish-confirm"' + (q.busy ? ' disabled' : '') + '>ಹೌದು, ಪ್ರಕಟಿಸಿ</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-publish-cancel">ರದ್ದು</button>' +
+      '</div></div>';
+  }
+  if(q.confirmDiscard){
+    confirmBox += '<div class="form-msg show error" style="margin-top:12px;">' +
+      'ಕರಡನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ? ಪ್ರಕಟಿತ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಹಾಗೆಯೇ ಉಳಿಯುತ್ತದೆ.' +
+      '<div class="row" style="margin-top:10px;gap:8px;">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="adm-q-discard-confirm">ಹೌದು, ತೆಗೆದುಹಾಕಿ</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-discard-cancel">ರದ್ದು</button>' +
+      '</div></div>';
+  }
+  if(q.confirmLeave){
+    confirmBox += '<div class="form-msg show" style="margin-top:12px;">' +
+      'ಉಳಿಸದ ಬದಲಾವಣೆಗಳಿವೆ. ಹೊರಗೆ ಹೋಗಬೇಕೇ? (ಉಳಿಸದಿದ್ದರೆ ಆ ಬದಲಾವಣೆಗಳು ಹೋಗುತ್ತವೆ)' +
+      '<div class="row" style="margin-top:10px;gap:8px;">' +
+        '<button type="button" class="btn btn-primary btn-sm" data-action="adm-q-leave-confirm">ಹೌದು, ಹೋಗಿ</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-leave-cancel">ಇಲ್ಲ, ಇಲ್ಲೇ ಇರಿ</button>' +
+      '</div></div>';
+  }
+
+  const toolbar =
+    '<div class="card" style="margin-bottom:16px;">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" class="btn btn-ghost" data-action="adm-q-add">+ ಪ್ರಶ್ನೆ ಸೇರಿಸಿ</button>' +
+        '<div class="spacer"></div>' +
+        (draftVersion
+          ? '<button type="button" class="btn btn-ghost" data-action="adm-q-discard"' + (q.busy ? ' disabled' : '') + '>ಕರಡು ರದ್ದುಮಾಡಿ</button>'
+          : '') +
+        '<button type="button" class="btn btn-ghost" data-action="adm-q-save"' + (q.busy ? ' disabled' : '') + '>ಕರಡು ಉಳಿಸಿ</button>' +
+        '<button type="button" class="btn btn-primary" data-action="adm-q-publish"' + (q.busy ? ' disabled' : '') + '>ಪ್ರಕಟಿಸಿ</button>' +
+      '</div>' +
+      confirmBox +
+      (q.versions && q.versions.length > 1 ? '<div class="adm-table-note" style="margin-top:10px;">ಆವೃತ್ತಿಗಳು: ' +
+        q.versions.map(function(v){
+          return 'v' + v.version + ' (' + (v.status === 'published' ? 'ಪ್ರಕಟಿತ' : (v.status === 'draft' ? 'ಕರಡು' : 'ಹಿಂದಿನದು')) +
+            ', ' + v.questions + ' ಪ್ರಶ್ನೆಗಳು)';
+        }).join(' · ') + '</div>' : '') +
+    '</div>';
+
+  return head + summary + toolbar +
+    '<div id="admQList">' + cards + '</div>' +
+    '<div class="card" style="margin-top:16px;">' +
+      '<div class="row" style="gap:8px;">' +
+        '<button type="button" class="btn btn-ghost" data-action="adm-q-add">+ ಪ್ರಶ್ನೆ ಸೇರಿಸಿ</button>' +
+        '<div class="spacer"></div>' +
+        '<button type="button" class="btn btn-ghost" data-action="adm-q-save"' + (q.busy ? ' disabled' : '') + '>ಕರಡು ಉಳಿಸಿ</button>' +
+        '<button type="button" class="btn btn-primary" data-action="adm-q-publish"' + (q.busy ? ' disabled' : '') + '>ಪ್ರಕಟಿಸಿ</button>' +
+      '</div>' +
+    '</div>';
+}
+
+/* ---- the two entry points used by the dashboard sections ---- */
+function admQEntry(kind){
+  const tid = admTrainingId();
+  if(!tid){
+    toast('ಮೊದಲು ತರಬೇತಿ ಆಯ್ಕೆಮಾಡಿ.', 'error');
+    return '';
+  }
+  const t = getTraining(tid);
+  const count = kind === 'pre'
+    ? ((t && t.preQuestions) ? t.preQuestions.length : 0)
+    : ((t && t.questions) ? t.questions.length : 0);
+  const version = t ? (kind === 'pre' ? t.prePaperVersion : t.paperVersion) : null;
+  return '<div class="card" style="margin-bottom:16px;">' +
+    '<div class="card-head" style="margin-bottom:6px;">' +
+      '<div><h3 style="margin:0;">' + esc(admQKindLabel(kind)) + ' — ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆ</h3>' +
+        '<div class="small muted">' + esc(t ? t.title : '') + '</div></div>' +
+      '<button type="button" class="btn btn-primary" data-action="adm-q-open" data-kind="' + kind + '" data-training="' + esc(tid) + '">' +
+        'ಪ್ರಶ್ನೆಗಳನ್ನು ನಿರ್ವಹಿಸಿ →</button>' +
+    '</div>' +
+    '<div class="small muted">' +
+      'ಈ ತರಬೇತಿಗೆ <b>' + count + '</b> ಪ್ರಶ್ನೆಗಳು' + (version ? ' · ಪ್ರಕಟಿತ ಆವೃತ್ತಿ ' + version : ' · ಇನ್ನೂ ಪ್ರಕಟವಾಗಿಲ್ಲ') +
+      '. ಪ್ರಶ್ನೆ ಸೇರಿಸಿ, ತಿದ್ದಿ, ಕ್ರಮ ಬದಲಿಸಿ, ತೆಗೆದುಹಾಕಿ ಅಥವಾ ಇಡೀ ಪ್ರಶ್ನೆಪತ್ರಿಕೆಯನ್ನು ಬದಲಾಯಿಸಿ — ಪ್ರಕಟಿಸಿದ ನಂತರ ಮುಂದಿನ ಪ್ರಯತ್ನಗಳಿಗೆ ಅನ್ವಯವಾಗುತ್ತದೆ.' +
+    '</div>' +
+  '</div>';
+}
+
+/* ---- bindings (typing never re-renders, so the cursor stays put) ---- */
+function bindAdmQuestions(){
+  if(!ADM.q) return;
+  document.querySelectorAll('[data-qf="text"]').forEach(function(el){
+    el.addEventListener('input', function(){
+      const i = Number(el.getAttribute('data-q'));
+      const item = ADM.q && ADM.q.questions[i];
+      if(!item) return;
+      item.text = el.value;
+      ADM.q.dirty = true;
+    });
+  });
+  document.querySelectorAll('[data-qopt]').forEach(function(el){
+    el.addEventListener('input', function(){
+      const i = Number(el.getAttribute('data-q'));
+      const j = Number(el.getAttribute('data-qopt'));
+      const item = ADM.q && ADM.q.questions[i];
+      if(!item) return;
+      item.options[j] = el.value;
+      ADM.q.dirty = true;
+    });
+  });
+  document.querySelectorAll('[data-qmarks]').forEach(function(el){
+    el.addEventListener('input', function(){
+      const i = Number(el.getAttribute('data-q'));
+      const item = ADM.q && ADM.q.questions[i];
+      if(!item) return;
+      item.marks = Math.max(1, Math.min(100, Number(el.value) || 1));
+      ADM.q.dirty = true;
+      const total = document.getElementById('admQTotal');
+      if(total) total.textContent = String(admQTotalMarks());
+    });
+  });
+  document.querySelectorAll('[data-qcorrect]').forEach(function(el){
+    el.addEventListener('change', function(){
+      const i = Number(el.getAttribute('data-q'));
+      const j = Number(el.getAttribute('data-qcorrect'));
+      const item = ADM.q && ADM.q.questions[i];
+      if(!item) return;
+      item.correct = j;
+      ADM.q.dirty = true;
+      render();
+    });
+  });
+}
+
+/* ============================================================
    SECTION D — RENDER ENTRY
    ============================================================ */
 const appEl = document.getElementById('app');
@@ -3961,6 +4588,7 @@ function bindPostRender(){
 
   bindRegistrationInputs();
   bindCertApprovalInputs();
+  bindAdmQuestions();
   if(state.adminSection === 'pretest')      bindAdmPreTest();
   if(state.adminSection === 'posttest')     bindAdmPostTest();
   if(state.adminSection === 'feedback')     bindAdmFeedback();
@@ -5227,7 +5855,11 @@ function submitAssessment(){
     p_feedback: feedbackPayload,
     p_official_name: String(details.name || u.name || '').trim(),
     p_kgid: String(details.kgid || u.kgid || '').trim(),
-    p_email: String(details.email || u.email || '').trim()
+    p_email: String(details.email || u.email || '').trim(),
+    /* the paper version this page was built from: if the Principal publishes a
+       new paper while this attempt is open, the attempt is still marked
+       against the questions that were actually on screen */
+    p_paper_version: t.paperVersion || null
   };
 
   sb.rpc('submit_assessment', payload)
@@ -5300,7 +5932,9 @@ function viewAdminShell(u){
     settings:      adminSettings
   };
   const view = VIEWS[state.adminSection] || adminRegistrations;
-  const body = view();
+  /* the question manager replaces the section body while it is open — the
+     sidebar, the header and the six sections stay exactly as they are */
+  const body = ADM.q ? admQuestionManager() : view();
 
   const titles = {
     registrations:'ನೋಂದಣಿ', pretest:'ಪೂರ್ವ ಪರೀಕ್ಷೆ', posttest:'ಅಂತ್ಯ ಪರೀಕ್ಷೆ',
@@ -5474,7 +6108,9 @@ function blankTrainingDraft(){
       /* Edit for All / Edit for One is chosen per field, per editor session */
       scope:{ day:'one', date:'one', sessions:'one' }
     },
-    questions:[{ id:uid('q'), text:'', options:['','','',''], correct:0, marks:1 }]
+    questions: [],
+    preCount: 0,
+    postCount: 0
   };
 }
 
@@ -5498,17 +6134,11 @@ function draftFromTraining(t){
       part2: deepCopy(fb.part2 || []),
       scope:{ day:'one', date:'one', sessions:'one' }
     },
-    /* The answer key is not readable from the browser, so an existing
-       training opens with "not set" (null) on each question. The admin
-       must pick the correct option again to change the key; leaving it
-       as null means "keep the stored key untouched". */
-    questions: t.questions.map(q => ({
-      id:q.id,
-      text:q.text,
-      options: q.options.slice(),
-      marks: Number(q.marks) || 1,
-      correct: null
-    }))
+    /* the papers are edited on their own screen; the editor only needs to
+       know how many questions each one currently has */
+    questions: [],
+    preCount: (t.preQuestions || []).length,
+    postCount: (t.questions || []).length
   };
 }
 
@@ -5722,47 +6352,15 @@ function adminTrainingForm(){
     return p2AdminQuestion(q, i, p2No);
   }).join('') || '<p class="muted small">ಇನ್ನೂ ಭಾಗ-2 ಪ್ರಶ್ನೆಗಳಿಲ್ಲ. “+ ಭಾಗ-2 ಪ್ರಶ್ನೆ ಸೇರಿಸಿ” ಒತ್ತಿ.</p>';
 
-  /* ---- MCQ (unchanged content, larger boxes) ---- */
-  const qHtml = (d.questions || []).map(function(q, i){
-    return '<div class="qedit">' +
-      '<div class="qedit-head">' +
-        '<span class="qnum">ಪ್ರಶ್ನೆ ' + (i+1) + '</span>' +
-        '<div class="qedit-tools">' +
-          '<button type="button" data-action="q-up" data-i="' + i + '" title="ಮೇಲೆ ಸರಿಸಿ">↑</button>' +
-          '<button type="button" data-action="q-down" data-i="' + i + '" title="ಕೆಳಗೆ ಸರಿಸಿ">↓</button>' +
-          '<button type="button" class="danger" data-action="q-del" data-i="' + i + '" title="ಅಳಿಸಿ">✕</button>' +
-        '</div>' +
-      '</div>' +
-      '<label class="field"><span>ಪ್ರಶ್ನೆ ಪಠ್ಯ</span>' +
-        '<textarea class="q-big" rows="6" data-bind="questions.' + i + '.text"' +
-          ' placeholder="ಇಲ್ಲಿ ಕನ್ನಡ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ…">' + esc(q.text||'') + '</textarea></label>' +
-      '<div class="opt-grid">' +
-        (q.options||[]).map(function(o, j){
-          return '<label class="field"><span>ಆಯ್ಕೆ ' + 'ABCD'[j] + '</span>' +
-            '<input type="text" data-bind="questions.' + i + '.options.' + j + '" value="' + esc(o) + '"></label>';
-        }).join('') +
-      '</div>' +
-      '<div class="grid-2">' +
-        '<label class="field"><span>ಸರಿಯಾದ ಉತ್ತರ</span>' +
-          '<select data-bind="questions.' + i + '.correct">' +
-            /* The stored key cannot be shown: it never leaves the server.
-               An existing paper therefore opens on "not set", which keeps
-               whatever key is already saved. */
-            (q.correct === null || q.correct === undefined
-              ? '<option value="" selected>' + (d.isNew ? '— ಆಯ್ಕೆಮಾಡಿ —' : '— ಬದಲಾಯಿಸಬೇಡ (ಈಗಿನ ಕೀ ಉಳಿಯುತ್ತದೆ) —') + '</option>'
-              : '') +
-            (q.options||[]).map(function(o, j){
-              return '<option value="' + j + '"' + (Number(q.correct) === j ? ' selected' : '') + '>' +
-                'ABCD'[j] + ') ' + esc(trunc(o, 46)) + '</option>';
-            }).join('') +
-          '</select>' +
-        '</label>' +
-        '<label class="field"><span>ಅಂಕಗಳು</span>' +
-          '<input type="number" min="1" data-bind="questions.' + i + '.marks" value="' + (q.marks||1) + '"></label>' +
-      '</div>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-action="q-preview" data-i="' + i + '">ಮುನ್ನೋಟ (Preview)</button>' +
-    '</div>';
-  }).join('') || '<p class="muted small">ಯಾವುದೇ ಮೌಲ್ಯಮಾಪನ ಪ್ರಶ್ನೆಗಳಿಲ್ಲ.</p>';
+  /* ---- the two papers are edited on their own screen ---- */
+  const paperButtons = d.isNew
+    ? '<div class="form-msg show" style="background:#F7F5EF;border-color:#E3E0D6;">' +
+        'ಹೊಸ ತರಬೇತಿ ಉಳಿಸಿದ ಕೂಡಲೇ ಅದರ ಅಂತ್ಯ ಪರೀಕ್ಷೆಯ ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆ ತೆರೆಯುತ್ತದೆ. ಪೂರ್ವ ಪರೀಕ್ಷೆಯ ಪ್ರಶ್ನೆಗಳನ್ನೂ ಅಲ್ಲಿಂದಲೇ ಬದಲಿಸಬಹುದು.' +
+      '</div>'
+    : '<div class="row" style="gap:8px;flex-wrap:wrap;">' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-open" data-kind="pre" data-training="' + esc(d.id) + '">ಪೂರ್ವ ಪರೀಕ್ಷೆ ಪ್ರಶ್ನೆಗಳು (' + (d.preCount || 0) + ')</button>' +
+        '<button type="button" class="btn btn-ghost btn-sm" data-action="adm-q-open" data-kind="post" data-training="' + esc(d.id) + '">ಅಂತ್ಯ ಪರೀಕ್ಷೆ ಪ್ರಶ್ನೆಗಳು (' + (d.postCount || 0) + ')</button>' +
+      '</div>';
 
   const noticeHtml =
     '<div class="divider"></div>' +
@@ -5820,10 +6418,10 @@ function adminTrainingForm(){
     noticeHtml +
 
     '<div class="divider"></div>' +
-    '<div class="subhead"><h3>ಮೌಲ್ಯಮಾಪನ ಪ್ರಶ್ನೆಗಳು (MCQ)</h3>' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-action="q-add">+ ಪ್ರಶ್ನೆ ಸೇರಿಸಿ</button></div>' +
-    '<p class="section-tagline" style="margin:-6px 0 16px;">MCQ ವ್ಯವಸ್ಥೆ ಮತ್ತು ಅದರ ಅಂಕದಾನ ಹಾಗೆಯೇ ಉಳಿದಿದೆ — ಇಲ್ಲಿ ಕೇವಲ ಸಂಪಾದನಾ ಕ್ಷೇತ್ರಗಳ ಗಾತ್ರ ಹೆಚ್ಚಿಸಲಾಗಿದೆ.</p>' +
-    qHtml +
+    '<div class="subhead"><h3>ಪ್ರಶ್ನೆಪತ್ರಿಕೆಗಳು — ಪೂರ್ವ ಮತ್ತು ಅಂತ್ಯ ಪರೀಕ್ಷೆ</h3></div>' +
+    '<p class="section-tagline" style="margin:-6px 0 16px;">ಪ್ರತಿ ತರಬೇತಿಗೂ ಅದರದೇ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಇರುತ್ತದೆ — ಪ್ರಶ್ನೆ ಸೇರಿಸುವುದು, ತಿದ್ದುವುದು, ಕ್ರಮ ಬದಲಿಸುವುದು, ತೆಗೆದುಹಾಕುವುದು ಮತ್ತು ಪ್ರಕಟಿಸುವುದು ಎಲ್ಲವೂ ಪ್ರಶ್ನೆ ನಿರ್ವಹಣೆಯ ಪರದೆಯಲ್ಲಿ. ' +
+      'ಪ್ರಕಟಿತ ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಎಂದಿಗೂ ಬದಲಾಗುವುದಿಲ್ಲ ಮತ್ತು ಹಿಂದಿನ ಅಂಕಗಳಿಗೆ ಏನೂ ಆಗುವುದಿಲ್ಲ.</p>' +
+    paperButtons +
 
     '<div class="divider"></div>' +
     '<div class="form-msg" id="adminFormMsg"></div>' +
@@ -5849,26 +6447,6 @@ function saveTraining(){
 
   const passing = Number(d.passing);
   if(!passing || passing < 1 || passing > 100) errors.push('ಉತ್ತೀರ್ಣ ಶೇಕಡಾವಾರು 1 ಮತ್ತು 100 ರ ನಡುವೆ ಇರಬೇಕು.');
-
-  if(!Array.isArray(d.questions) || d.questions.length === 0) errors.push('ಕನಿಷ್ಠ ಒಂದು ಮೌಲ್ಯಮಾಪನ ಪ್ರಶ್ನೆ ಅಗತ್ಯ.');
-
-  (d.questions||[]).forEach((q, i) => {
-    if(!String(q.text||'').trim()) errors.push('ಪ್ರಶ್ನೆ ' + (i+1) + ': ಪ್ರಶ್ನೆ ಪಠ್ಯ ಅಗತ್ಯ.');
-    const opts = (q.options||[]).map(o => String(o||'').trim());
-    if(opts.length !== 4 || opts.some(o => !o)){
-      errors.push('ಪ್ರಶ್ನೆ ' + (i+1) + ': ನಾಲ್ಕು ಆಯ್ಕೆಗಳು ಅಗತ್ಯ.');
-    }
-    /* a brand new paper needs every key; an existing one may keep the
-       stored key (the browser cannot show it, so "not set" is legal) */
-    const hasKey = q.correct !== null && q.correct !== undefined && String(q.correct) !== '';
-    const c = hasKey ? Number(q.correct) : NaN;
-    if(hasKey && (isNaN(c) || c < 0 || c > 3)){
-      errors.push('ಪ್ರಶ್ನೆ ' + (i+1) + ': ಸರಿಯಾದ ಉತ್ತರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.');
-    }
-    if(!hasKey && d.isNew){
-      errors.push('ಪ್ರಶ್ನೆ ' + (i+1) + ': ಸರಿಯಾದ ಉತ್ತರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.');
-    }
-  });
 
   const fbDraft = d.feedback || {};
   /* ಭಾಗ-1: only the blocks that are not deleted are validated */
@@ -5900,24 +6478,6 @@ function saveTraining(){
   const isNew = !!d.isNew;
   const trainingId = isNew ? ('t_' + Date.now().toString(36) + Math.random().toString(36).slice(2,6)) : d.id;
 
-  const questions = d.questions.map(function(q, idx){
-    return {
-      id: q.id || uid('q'),
-      text: String(q.text).trim(),
-      options: q.options.map(function(o){ return String(o).trim(); }),
-      marks: Number(q.marks) || 1,
-      position: idx
-    };
-  });
-
-  /* only the questions the admin actually set a key for go into the RPC;
-     an untouched question keeps whatever key is already stored server-side */
-  const answerKey = {};
-  d.questions.forEach(function(q){
-    const hasKey = q.correct !== null && q.correct !== undefined && String(q.correct) !== '';
-    if(hasKey) answerKey[q.id] = Number(q.correct) || 0;
-  });
-
   const part1 = (fbDraft.part1 || []).map(function(b, i){ return normalizePart1Block(b, i); });
   const part2 = (fbDraft.part2 || []).map(function(q, i){ return normalizePart2Question(q, i); });
   const startDate = str(d.startDate).trim();
@@ -5945,21 +6505,13 @@ function saveTraining(){
   row.archived = isNew ? false : !!d.archived;
   row.require_registration = d.requireRegistration !== false;
 
-  const questionRows = questions.map(function(q){
-    return {
-      training_id: trainingId,
-      id: q.id,
-      position: q.position,
-      text: q.text,
-      options: q.options,
-      marks: q.marks
-    };
-  });
-
   if(msg){ msg.className = 'form-msg'; msg.innerHTML = ''; }
   toast('ಉಳಿಸಲಾಗುತ್ತಿದೆ…','info');
 
-  /* one write pass: the training row, then the paper, then the answer key */
+  /* The training row is the only thing this form writes. Its two papers are
+     written by admin_save_paper() from the question screen, which never
+     touches a published version — so saving a training can never rewrite an
+     answer that has already been marked. */
   const writeAll = function(){
     return sb.from('trainings').upsert(row, { onConflict:'id' })
       .then(function(res){
@@ -5973,22 +6525,6 @@ function saveTraining(){
         }
         return res;
       })
-      .then(function(res){ if(res.error) throw res.error; })
-      /* replace the paper wholesale — an edit may add, remove or reorder */
-      .then(function(){ return sb.from('training_questions').delete().eq('training_id', trainingId); })
-      .then(function(res){ if(res.error) throw res.error; })
-      .then(function(){
-        if(!questionRows.length) return null;
-        return sb.from('training_questions').insert(questionRows);
-      })
-      .then(function(res){ if(res && res.error) throw res.error; })
-      .then(function(){
-        if(!Object.keys(answerKey).length) return null;
-        return sb.rpc('admin_save_answer_key', {
-          p_training_id: trainingId,
-          p_answer_key: answerKey
-        });
-      })
       .then(function(res){ if(res && res.error) throw res.error; });
   };
 
@@ -5999,6 +6535,12 @@ function saveTraining(){
     })
     .then(function(){
       toast(isNew ? 'ಹೊಸ ತರಬೇತಿ ಯಶಸ್ವಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ.' : 'ತರಬೇತಿ ಯಶಸ್ವಿಯಾಗಿ ಸಂಪಾದಿಸಲಾಗಿದೆ.', 'success');
+      /* a new training has no post-test paper yet: open its question manager
+         straight away, so it is never published without one */
+      if(isNew){
+        state.adminSection = 'posttest';
+        admQOpen(trainingId, 'post');
+      }
     })
     .catch(function(err){
       const raw = String((err && (err.message || err.details || err.hint)) || '');
@@ -7939,6 +8481,81 @@ document.addEventListener('click', function(e){
       break;
     }
     case 'adm-export-pre': admExportPreTest(); break;
+
+    /* ---------- admin: question management (per training, per paper) ---------- */
+    case 'adm-q-open': {
+      admQOpen(el.getAttribute('data-training'), el.getAttribute('data-kind'));
+      break;
+    }
+    case 'adm-q-close': admQClose(); break;
+    case 'adm-q-reload': admQLoad(); break;
+    case 'adm-q-preview': {
+      if(!ADM.q) break;
+      const item = ADM.q.questions[Number(el.getAttribute('data-i'))];
+      if(!item) break;
+      const opts = (item.options || []).map(function(o, j){
+        const on = Number(item.correct) === j;
+        return '<label class="opt' + (on ? ' selected' : '') + '">' +
+          '<input type="radio" disabled' + (on ? ' checked' : '') + '>' +
+          '<span class="opt-key">' + 'ABCD'[j] + ')</span>' +
+          '<span class="opt-text">' + esc(o || '(ಖಾಲಿ)') + '</span></label>';
+      }).join('');
+      openModal(
+        '<h3 style="margin-bottom:14px;">ಮುನ್ನೋಟ — ಶಿಬಿರಾರ್ಥಿಗೆ ಕಾಣುವ ರೀತಿ</h3>' +
+        '<div class="q-card" style="box-shadow:none;">' +
+          '<div class="q-head"><div class="q-num">1</div><div class="q-text">' +
+            esc(item.text || '(ಪ್ರಶ್ನೆ ಪಠ್ಯ ಖಾಲಿ)') + '</div></div>' +
+          '<div class="opt-group">' + opts + '</div>' +
+        '</div>' +
+        '<p class="tiny muted">ಗುರುತಿಸಿದ ಆಯ್ಕೆ ಸರಿಯಾದ ಉತ್ತರ (ಶಿಬಿರಾರ್ಥಿಗೆ ಕಾಣುವುದಿಲ್ಲ).</p>' +
+        '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>',
+        true
+      );
+      break;
+    }
+    case 'adm-q-add': admQAdd(); break;
+    case 'adm-q-up': admQMove(Number(el.getAttribute('data-i')), -1); break;
+    case 'adm-q-down': admQMove(Number(el.getAttribute('data-i')), 1); break;
+    case 'adm-q-del': admQRemove(Number(el.getAttribute('data-i'))); break;
+    case 'adm-q-save': admQSave(false); break;
+    case 'adm-q-publish': {
+      if(!ADM.q || ADM.q.busy) break;
+      ADM.q.confirmDiscard = false;
+      ADM.q.confirmLeave = false;
+      ADM.q.confirmPublish = true;
+      ADM.q.message = '';
+      render();
+      break;
+    }
+    case 'adm-q-publish-confirm': admQSave(true); break;
+    case 'adm-q-publish-cancel': {
+      if(ADM.q) ADM.q.confirmPublish = false;
+      render();
+      break;
+    }
+    case 'adm-q-discard': {
+      if(!ADM.q) break;
+      ADM.q.confirmDiscard = true;
+      ADM.q.confirmPublish = false;
+      render();
+      break;
+    }
+    case 'adm-q-discard-confirm': admQDiscardDraft(); break;
+    case 'adm-q-discard-cancel': {
+      if(ADM.q) ADM.q.confirmDiscard = false;
+      render();
+      break;
+    }
+    case 'adm-q-leave-confirm': {
+      ADM.q = null;
+      render();
+      break;
+    }
+    case 'adm-q-leave-cancel': {
+      if(ADM.q) ADM.q.confirmLeave = false;
+      render();
+      break;
+    }
     case 'adm-export-post': admExportPostTest(); break;
     case 'adm-export-feedback': admExportFeedback(); break;
 
@@ -7946,6 +8563,8 @@ document.addEventListener('click', function(e){
     case 'admin-nav': {
       state.adminSection = el.getAttribute('data-to') || 'registrations';
       state.editing = null;
+      /* leaving the section closes the question manager too */
+      ADM.q = null;
       render();
       window.scrollTo({ top:0, behavior:'smooth' });
       break;
@@ -8213,69 +8832,6 @@ document.addEventListener('click', function(e){
       render();
       break;
     }
-    case 'q-add': {
-      if(!state.editing) break;
-      state.editing.questions.push({ id:uid('q'), text:'', options:['','','',''], correct:0, marks:1 });
-      render();
-      break;
-    }
-    case 'q-del': {
-      if(!state.editing) break;
-      const i = Number(el.getAttribute('data-i'));
-      if(state.editing.questions.length <= 1){
-        toast('ಕನಿಷ್ಠ ಒಂದು ಪ್ರಶ್ನೆ ಅಗತ್ಯ.','error');
-        break;
-      }
-      state.editing.questions.splice(i, 1);
-      render();
-      break;
-    }
-    case 'q-up': {
-      if(!state.editing) break;
-      const i = Number(el.getAttribute('data-i'));
-      if(i <= 0) break;
-      const arr = state.editing.questions;
-      const tmp = arr[i-1]; arr[i-1] = arr[i]; arr[i] = tmp;
-      render();
-      break;
-    }
-    case 'q-down': {
-      if(!state.editing) break;
-      const i = Number(el.getAttribute('data-i'));
-      const arr = state.editing.questions;
-      if(i >= arr.length - 1) break;
-      const tmp = arr[i+1]; arr[i+1] = arr[i]; arr[i] = tmp;
-      render();
-      break;
-    }
-    case 'q-preview': {
-      if(!state.editing) break;
-      const i = Number(el.getAttribute('data-i'));
-      const q = state.editing.questions[i];
-      if(!q) break;
-      openModal(
-        '<h3 style="margin-bottom:14px;">ಮುನ್ನೋಟ — ಪ್ರಶ್ನೆ ' + (i+1) + '</h3>' +
-        '<div class="q-card" style="box-shadow:none;">' +
-          '<div class="q-head"><div class="q-num">' + (i+1) + '</div>' +
-            '<div class="q-text">' + esc(q.text || '(ಪ್ರಶ್ನೆ ಪಠ್ಯ ಖಾಲಿ)') + '</div></div>' +
-          '<div class="opt-group">' +
-            (q.options||[]).map((o,j) =>
-              '<label class="opt"><input type="radio" name="prev' + i + '" value="' + j + '"' +
-                (Number(q.correct) === j ? ' checked' : '') + ' disabled>' +
-                '<span class="opt-key">' + 'ABCD'[j] + ')</span>' +
-                '<span class="opt-text">' + esc(o || '(ಖಾಲಿ)') + '</span></label>'
-            ).join('') +
-          '</div>' +
-        '</div>' +
-        '<p class="tiny muted">ಇದು ಶಿಬಿರಾರ್ಥಿಗೆ ಕಾಣುವ ರೀತಿ. ಸರಿಯಾದ ಉತ್ತರವನ್ನು ಗುರುತಿಸಲಾಗಿದೆ (ವಿದ್ಯಾರ್ಥಿಗೆ ಕಾಣುವುದಿಲ್ಲ).' +
-          (q.correct === null || q.correct === undefined
-            ? ' ಈ ಪ್ರಶ್ನೆಯ ಸರಿಯಾದ ಉತ್ತರ ಈಗಾಗಲೇ ಸರ್ವರ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದ್ದರೆ ಅದು ಈ ಪರದೆಯಲ್ಲಿ ಕಾಣುವುದಿಲ್ಲ.'
-            : '') + '</p>' +
-        '<div class="modal-actions"><button class="btn btn-ghost" data-action="modal-close">ಮುಚ್ಚಿ</button></div>'
-      );
-      break;
-    }
-
     /* ---------- admin data actions ---------- */
     case 'view-submission': viewSubmissionModal(el.getAttribute('data-id')); break;
     case 'export-csv': exportCSV(); break;
@@ -8729,6 +9285,59 @@ const PRE_TEST_QUESTIONS = [
 ];
 
 /* ------------------------------------------------------------
+   The pre-test paper a participant answers is the *training's*
+   own published paper (public.training_papers, kind 'pre'). It is
+   loaded for the training on the gate; until it arrives — and on a
+   project where the papers migration has not been run — the ten
+   questions above are used, which is what every training used to
+   share. The answers are snapshotted with the question text and the
+   chosen option text, so a later edit never rewrites a past paper.
+   ------------------------------------------------------------ */
+const REG_PAPER_IDLE = { trainingId:'', version:null, questions:[], state:'idle' };
+
+function regPaperQuestions(){
+  const paper = REG_STATE.paper;
+  if(paper && paper.questions && paper.questions.length) return paper.questions;
+  return PRE_TEST_QUESTIONS;
+}
+function regPaperVersion(){
+  const paper = REG_STATE.paper;
+  return (paper && paper.version) ? Number(paper.version) : PRE_TEST_VERSION;
+}
+function regPaperState(){
+  return (REG_STATE.paper && REG_STATE.paper.state) || 'idle';
+}
+function regNormalisePaperQuestion(q){
+  const opts = (q.options || []).map(function(o, j){
+    const isObj = o && typeof o === 'object';
+    return { id: isObj ? String(o.id || String.fromCharCode(97 + j)) : String.fromCharCode(97 + j),
+             text: isObj ? String(o.text || '') : String(o == null ? '' : o) };
+  });
+  while(opts.length < 4) opts.push({ id:String.fromCharCode(97 + opts.length), text:'' });
+  return { id:String(q.id), text:String(q.text || ''), marks:Number(q.marks) || 1, options:opts };
+}
+/* one request per training; a failure is not fatal (the built-in paper stays) */
+function regLoadPaper(t){
+  if(!t || !sb || !AUTH.session) return;
+  const current = REG_STATE.paper;
+  if(current && current.trainingId === t.id && (current.state === 'loading' || current.state === 'ready' || current.state === 'empty')) return;
+  REG_STATE.paper = { trainingId:t.id, version:null, questions:[], state:'loading' };
+  sb.rpc('paper_for_student', { p_training_id: t.id, p_kind: 'pre' })
+    .then(function(res){ if(res.error) throw res.error; return res.data || {}; })
+    .then(function(data){
+      const qs = (data.questions || []).map(regNormalisePaperQuestion);
+      REG_STATE.paper = { trainingId:t.id, version:Number(data.version) || null,
+                          questions:qs, state: qs.length ? 'ready' : 'fallback' };
+      if(REG_STATE.page === 2) render();
+    })
+    .catch(function(err){
+      console.warn('[pre-test] paper unavailable', err && (err.message || err.code));
+      REG_STATE.paper = { trainingId:t.id, version:null, questions:[], state:'fallback' };
+      if(REG_STATE.page === 2) render();
+    });
+}
+
+/* ------------------------------------------------------------
    Page 1 — the 18 fields, in the order they are asked.
    ------------------------------------------------------------ */
 const REG_FIELDS = [
@@ -8755,7 +9364,8 @@ const REG_FIELDS = [
 const REG_STATE = {
   trainingId:'', page:1, data:{}, answers:{}, submitting:false,
   success:false, allowPass:false, error:'', loadedKey:'', fieldErrors:{},
-  adminQuery:'', adminTraining:''
+  adminQuery:'', adminTraining:'',
+  paper:{ trainingId:'', version:null, questions:[], state:'idle' }
 };
 let regDraftTimer = null;
 
@@ -8945,8 +9555,17 @@ function regGateActive(u){
     return false;
   }
   regPrepare(u, t);
+  regEnsurePaper(t);
   regEnsureAttemptStarted(t);
   return true;
+}
+/* the paper follows the training, not the participant: a page that is already
+   prepared still has to fetch it once */
+function regEnsurePaper(t){
+  if(!t) return;
+  const paper = REG_STATE.paper;
+  if(paper && paper.trainingId === t.id && paper.state !== 'idle') return;
+  regLoadPaper(t);
 }
 /* fire-and-forget: opening the gate records an in-progress attempt (never a
    completed one) and is idempotent, so a refresh or a second tab is harmless */
@@ -9066,7 +9685,7 @@ function regDraftBody(){
     page: REG_STATE.page,
     data: REG_STATE.data,
     answers: REG_STATE.answers,
-    version: PRE_TEST_VERSION,
+    version: regPaperVersion(),
     savedAt: new Date().toISOString()
   };
 }
@@ -9155,7 +9774,7 @@ function regValidatePage1(){
 }
 function regValidatePage2(){
   const msgs = [];
-  PRE_TEST_QUESTIONS.forEach(function(q, i){
+  regPaperQuestions().forEach(function(q, i){
     if(!REG_STATE.answers[q.id]) msgs.push('ಪ್ರಶ್ನೆ ' + (i + 1) + ' ಗೆ ಒಂದು ಉತ್ತರ ಆಯ್ಕೆ ಮಾಡಿ.');
   });
   return msgs;
@@ -9166,7 +9785,7 @@ function regErrorMessage(err){
   if(m.indexOf('training-not-found') >= 0) return 'ತರಬೇತಿ ಕಂಡುಬಂದಿಲ್ಲ. ಪುಟವನ್ನು ಮರುಲೋಡ್ ಮಾಡಿ.';
   if(m.indexOf('name-required') >= 0) return 'ಹೆಸರು ಅಗತ್ಯ.';
   if(m.indexOf('kgid-required') >= 0) return 'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ ಅಗತ್ಯ.';
-  if(m.indexOf('assessment-required') >= 0) return 'ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ.';
+  if(m.indexOf('assessment-required') >= 0) return 'ಎಲ್ಲಾ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ.';
   if(m.indexOf('not-authenticated') >= 0) return 'ಅಧಿವೇಶನ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
   return 'ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ — ನೀವು ಭರ್ತಿ ಮಾಡಿದ ಮಾಹಿತಿ ಉಳಿದಿದೆ.';
 }
@@ -9176,7 +9795,7 @@ function regErrorMessage(err){
    ------------------------------------------------------------ */
 function regSubmitPayload(t){
   const d = REG_STATE.data;
-  const doc = PRE_TEST_QUESTIONS.map(function(q, i){
+  const doc = regPaperQuestions().map(function(q, i){
     const chosen = REG_STATE.answers[q.id] || '';
     let text = '';
     q.options.forEach(function(o){ if(o.id === chosen) text = o.text; });
@@ -9203,7 +9822,9 @@ function regSubmitPayload(t){
     office_email: str(d.office_email).trim(),
     previous_training: str(d.previous_training).trim(),
     pre_assessment: doc,
-    pre_test_version: PRE_TEST_VERSION
+    /* the version of the paper that was answered, so the snapshot and the
+       attempt agree even if the paper is edited later */
+    pre_test_version: regPaperVersion()
   };
 }
 function regSubmit(){
@@ -9353,7 +9974,16 @@ function regPageOne(t){
     '</div>';
 }
 function regPageTwo(t){
-  const body = PRE_TEST_QUESTIONS.map(function(q, i){
+  const paperState = regPaperState();
+  if(paperState === 'loading'){
+    return regHero(t, true) +
+      '<div class="reg-card"><h2>ಪ್ರಶ್ನೆಪತ್ರಿಕೆ ಲೋಡ್ ಆಗುತ್ತಿದೆ…</h2>' +
+        '<div class="rc-sub">ಈ ತರಬೇತಿಯ ಪ್ರಶ್ನೆಗಳನ್ನು ತರಲಾಗುತ್ತಿದೆ. ಒಂದು ಕ್ಷಣ ಕಾಯಿರಿ.</div>' +
+        '<div class="table-empty">ಪ್ರಶ್ನೆಗಳು ಬರುತ್ತಿವೆ…</div>' +
+      '</div>';
+  }
+  const paper = regPaperQuestions();
+  const body = paper.map(function(q, i){
     const chosen = REG_STATE.answers[q.id] || '';
     return '<div class="q-block">' +
       '<div class="q-text"><span class="q-num">' + (i + 1) + '</span>' + esc(q.text) + '</div>' +
@@ -9367,12 +9997,12 @@ function regPageTwo(t){
   }).join('');
   return regHero(t, true) +
     '<div class="reg-card">' +
-      '<h2>ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ</h2>' +
-      '<div class="rc-sub">ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳು ಕಡ್ಡಾಯ; ಪ್ರತಿ ಪ್ರಶ್ನೆಗೆ 1 ಅಂಕ. ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ಒಂದೇ ಉತ್ತರ ಆಯ್ಕೆ ಮಾಡಿ. ಇದು ತರಬೇತಿಗೆ ಮೊದಲು ಇರುವ ಜ್ಞಾನವನ್ನು ದಾಖಲಿಸುವ ಪರೀಕ್ಷೆ — ಇದರ ಅಂಕಗಳು ತರಬೇತಿಯ ಅಂತಿಮ ಫಲಿತಾಂಶದ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರುವುದಿಲ್ಲ.</div>' +
+      '<h2>ಎಲ್ಲಾ ' + paper.length + ' ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿ</h2>' +
+      '<div class="rc-sub">ಎಲ್ಲಾ ' + paper.length + ' ಪ್ರಶ್ನೆಗಳು ಕಡ್ಡಾಯ; ಪ್ರತಿ ಪ್ರಶ್ನೆಗೆ 1 ಅಂಕ. ಪ್ರತಿ ಪ್ರಶ್ನೆಗೂ ಒಂದೇ ಉತ್ತರ ಆಯ್ಕೆ ಮಾಡಿ. ಇದು ತರಬೇತಿಗೆ ಮೊದಲು ಇರುವ ಜ್ಞಾನವನ್ನು ದಾಖಲಿಸುವ ಪರೀಕ್ಷೆ — ಇದರ ಅಂಕಗಳು ತರಬೇತಿಯ ಅಂತಿಮ ಫಲಿತಾಂಶದ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರುವುದಿಲ್ಲ.</div>' +
       body +
     '</div>' +
     '<div class="rg-actions">' +
-      '<span class="rg-note">ಸಲ್ಲಿಸಿದ ನಂತರ ಉತ್ತರಗಳನ್ನು ಮತ್ತೆ ತೆರೆಯಲು ಆಗುವುದಿಲ್ಲ — ಎಲ್ಲಾ 10 ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿದ್ದನ್ನು ಖಚಿತಪಡಿಸಿ.</span>' +
+      '<span class="rg-note">ಸಲ್ಲಿಸಿದ ನಂತರ ಉತ್ತರಗಳನ್ನು ಮತ್ತೆ ತೆರೆಯಲು ಆಗುವುದಿಲ್ಲ — ಎಲ್ಲಾ ' + paper.length + ' ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಿದ್ದನ್ನು ಖಚಿತಪಡಿಸಿ.</span>' +
       '<button class="btn btn-ghost" data-action="reg-back">← ಹಿಂದೆ</button>' +
       '<button class="btn btn-primary" data-action="reg-submit"' + (REG_STATE.submitting ? ' disabled' : '') + '>' +
         (REG_STATE.submitting ? 'ಸಲ್ಲಿಸಲಾಗುತ್ತಿದೆ…' : 'ಸಲ್ಲಿಸಿ ಮತ್ತು ಮುಂದುವರಿಯಿರಿ') + '</button>' +
@@ -9491,8 +10121,8 @@ function regAdminView(id){
     return '<div class="rv-row"><span class="k">' + esc(f.label) + '</span><span class="v">' +
       esc(v || '—') + '</span></div>';
   }).join('');
-  const answers = PRE_TEST_QUESTIONS.map(function(q, i){
-    let text = '';
+  const answers = admPreSnapshot(r).map(function(q, i){
+    let text = q.__answer || '';
     const hit = (r.preAssessment || []).filter(function(a){ return a && (a.qid === q.id || a.questionId === q.id); })[0] ||
                 (r.preAssessment || [])[i];
     if(hit) text = hit.optionText || hit.option_text || hit.answer || '';
@@ -9544,17 +10174,32 @@ const REG_XLSX_COLUMNS = [
   { h:'ತರಬೇತಿ ID', w:24, get:function(r){ return r.trainingId; } },
   { h:'ಸಲ್ಲಿಸಿದ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ', w:22, get:function(r){ return regDateTimeText(r.submittedAt); } }
 ];
-PRE_TEST_QUESTIONS.forEach(function(q, i){
-  REG_XLSX_COLUMNS.push({
-    h:'ಪ್ರಶ್ನೆ ' + (i + 1) + ' ಉತ್ತರ', w:30,
-    get:function(r){
-      const list = r.preAssessment || [];
-      const hit = list.filter(function(a){ return a && a.qid === q.id; })[0] || list[i];
-      if(!hit) return '';
-      return hit.optionText || hit.option_text || hit.answer || '';
-    }
+/* the pre-test paper is per training now, so the report carries as many
+   question columns as the widest paper among the rows being exported */
+function regXlsxQuestionColumns(rows){
+  let size = 0;
+  ((rows && rows.length) ? rows : []).forEach(function(r){
+    const snap = admPreSnapshot(r);
+    size = Math.max(size, snap.length);
   });
-});
+  (DB.trainings || []).forEach(function(t){
+    if(t.preQuestions && t.preQuestions.length) size = Math.max(size, t.preQuestions.length);
+  });
+  if(!size) size = Math.max(1, (DB.trainings || []).length ? 1 : PRE_TEST_QUESTIONS.length);
+  const cols = [];
+  for(let i = 0; i < size; i++){
+    (function(index){
+      cols.push({
+        h:'ಪ್ರಶ್ನೆ ' + (index + 1) + ' ಉತ್ತರ', w:30,
+        get:function(r){
+          const snap = admPreSnapshot(r);
+          return snap[index] ? (snap[index].__answer || '') : '';
+        }
+      });
+    })(i);
+  }
+  return cols;
+}
 
 function regColName(n){
   let s = '';
@@ -9579,12 +10224,13 @@ function regSheetName(rows){
   const clean = raw.replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28);
   return clean || 'Registrations';
 }
-function regXlsxSheetXml(rows, widths){
-  const header = REG_XLSX_COLUMNS.map(function(c){
-    return '<c r="' + regColName(REG_XLSX_COLUMNS.indexOf(c) + 1) + '1" s="1" t="inlineStr"><is><t xml:space="preserve">' + regXml(c.h) + '</t></is></c>';
+function regXlsxSheetXml(rows, widths, columns){
+  const list = columns || REG_XLSX_COLUMNS;
+  const header = list.map(function(c, ci){
+    return '<c r="' + regColName(ci + 1) + '1" s="1" t="inlineStr"><is><t xml:space="preserve">' + regXml(c.h) + '</t></is></c>';
   }).join('');
   const body = rows.map(function(r, ri){
-    return REG_XLSX_COLUMNS.map(function(c, ci){
+    return list.map(function(c, ci){
       const ref = regColName(ci + 1) + (ri + 2);
       const v = c.get(r, ri);
       const sv = v == null ? '' : String(v);
@@ -9597,7 +10243,7 @@ function regXlsxSheetXml(rows, widths){
   const cols = widths.map(function(w, i){
     return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
   }).join('');
-  const last = regColName(REG_XLSX_COLUMNS.length) + (rows.length + 1);
+  const last = regColName(list.length) + (rows.length + 1);
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
       '<sheetViews><sheetView workbookViewId="0" tabSelected="1">' +
@@ -9750,8 +10396,9 @@ function regZip(files){
   all.forEach(function(p){ out.set(p, at); at += p.length; });
   return out;
 }
-function regXlsxBytes(rows){
-  const sheet = regXlsxSheetXml(rows, REG_XLSX_COLUMNS.map(function(c){ return c.w; }));
+function regXlsxBytes(rows, columns){
+  const list = columns || REG_XLSX_COLUMNS;
+  const sheet = regXlsxSheetXml(rows, list.map(function(c){ return c.w; }), list);
   const files = [
     { name:'[Content_Types].xml', text: REG_XLSX_STATIC.contentTypes },
     { name:'_rels/.rels', text: REG_XLSX_STATIC.rootRels },
@@ -9766,7 +10413,9 @@ function regExportXlsx(){
   const rows = regFilteredRows();
   if(!rows.length){ toast('ರಫ್ತು ಮಾಡಲು ನೋಂದಣಿಗಳಿಲ್ಲ.', 'error'); return; }
   try{
-    const bytes = regXlsxBytes(rows);
+    /* the question columns follow the paper of the rows being exported */
+    const columns = REG_XLSX_COLUMNS.concat(regXlsxQuestionColumns(rows));
+    const bytes = regXlsxBytes(rows, columns);
     const blob = new Blob([bytes], {
       type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     });
