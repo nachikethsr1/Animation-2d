@@ -235,14 +235,16 @@ function makeFake(db, opts){
               training_title: t ? t.title : '',
               submitted_at: stamp,
               updated_at: stamp,
-              attendance_date: p.attendance_date || null,
+              /* the training's own day and session win; the payload is only a
+                 fallback, exactly like public.submit_participant_registration */
+              attendance_date: (t && t.session_date) || p.attendance_date || null,
+              attendance_time: (t && t.session_slot) || p.attendance_time || '',
               service_join_date: p.service_join_date || null
             }, {
               participant_name: p.participant_name, designation: p.designation,
               designation_grade: p.designation_grade, qualification: p.qualification,
               gender: p.gender, caste_category: p.caste_category, department: p.department,
-              mobile: p.mobile, personal_email: p.personal_email,
-              attendance_time: p.attendance_time, kgid: p.kgid,
+              mobile: p.mobile, personal_email: p.personal_email, kgid: p.kgid,
               appointment_type: p.appointment_type, office_address: p.office_address,
               office_phone: p.office_phone, office_email: p.office_email,
               previous_training: p.previous_training, pre_assessment: p.pre_assessment,

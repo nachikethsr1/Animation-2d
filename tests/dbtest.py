@@ -177,6 +177,49 @@ check(cur.fetchone()[0] == 1, 'one registration row for one submission')
 check(len(cur.execute("select 1 from pg_policies where tablename='participant_registrations'").fetchall()) == 4,
       'the registration table still has its four policies')
 
+# ---------------------------------------------------------------- the training's own day and session
+cur.execute("reset role")
+cur.execute("select data_type from information_schema.columns where table_name='trainings' and column_name='session_date'")
+row = cur.fetchone()
+check(row is not None, 'trainings.session_date exists', row)
+cur.execute("select data_type from information_schema.columns where table_name='trainings' and column_name='session_slot'")
+row = cur.fetchone()
+check(row is not None, 'trainings.session_slot exists', row)
+
+cur.execute("update public.trainings set session_date='2026-11-19', session_slot='ಪೂರ್ವಾಹ್ನ' where id='t_ksr'")
+expect_error('only ಪೂರ್ವಾಹ್ನ / ಅಪರಾಹ್ನ (or empty) is accepted as a session',
+             "update public.trainings set session_slot='ರಾತ್ರಿ' where id='t_ksr'", (), 'trainings_session_slot_check')
+
+# the participant's payload says something else; the training wins
+CONFLICT = json.loads(REG)
+CONFLICT['attendance_date'] = '2026-01-01'
+CONFLICT['attendance_time'] = 'ಅಪರಾಹ್ನ'
+CONFLICT['kgid'] = '0099999999'
+as_role(FAIL)
+cur.execute("select public.submit_participant_registration('t_ksr', %s::jsonb)",
+            (json.dumps(CONFLICT, ensure_ascii=False),))
+row = cur.fetchone()[0]
+cur.execute("reset role")
+check(str(row['attendance_date'])[:10] == '2026-11-19',
+      'the registration stores the date the office set, not the one in the payload', row['attendance_date'])
+check(row['attendance_time'] == 'ಪೂರ್ವಾಹ್ನ',
+      'and the session the office set', row['attendance_time'])
+
+# a training that has neither still falls back to the payload, so an older page
+# and every registration already stored keep working
+cur.execute("insert into public.trainings (id,title,date,published,archived) "
+            "values ('t_nosess','ಹೊಸ ತರಬೇತಿ','',true,false)")
+as_role(BF1)
+cur.execute("select public.submit_participant_registration('t_nosess', %s::jsonb)",
+            (json.dumps(CONFLICT, ensure_ascii=False),))
+row = cur.fetchone()[0]
+cur.execute("reset role")
+check(str(row['attendance_date'])[:10] == '2026-01-01',
+      'without a training date the payload is still used (older page)', row['attendance_date'])
+check(row['attendance_time'] == 'ಅಪರಾಹ್ನ', 'and its session', row['attendance_time'])
+cur.execute("select session_slot from public.trainings where id='t_nosess'")
+check(cur.fetchone()[0] == '', 'a training with no session stores an empty string, never null')
+
 # ---------------------------------------------------------------- certificates are not minted at submit
 as_role(STU)
 qids = ['q1', 'q2']

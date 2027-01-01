@@ -1397,10 +1397,10 @@ function emblem(size, gold, light){
 const STORE_KEY   = 'dti_bng_v1';
 const DRAFT_PREFIX= 'dti_draft_';
 const INSTITUTE   = 'ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, ಬೆಂಗಳೂರು ನಗರ';
-const INSTITUTE_EN= 'District Training Institute, Bengaluru City';
+const INSTITUTE_EN= 'District Training Institute, Bengaluru Urban';
 /* Printed on the sign-in screen and in Settings so it is obvious which copy
    of this file a browser (or a hosted deployment) is actually running. */
-const APP_BUILD = '2026-12-12 · editable pre/post papers per training, versioned by publish';
+const APP_BUILD = '2026-12-13 · per-training papers, training date & session set by the office';
 /* Every ಭಾಗ-1 question is answered with exactly these four options, in this
    order. They are fixed by the institute, so they are not administered.
    The stored value is the Kannada label itself, exactly like the ratings
@@ -2272,6 +2272,10 @@ function trainingFromRow(row, questions, paper, preQuestions, preVersion){
     published: row.published !== false,
     archived: !!row.archived,
     requireRegistration: row.require_registration !== false,
+    /* the training's own day and session, set once by the office and copied
+       into every registration of this training */
+    sessionDate: row.session_date || '',
+    sessionSlot: row.session_slot || '',
     createdAt: row.created_at || '',
     /* never present on a client-readable training */
     answerKey: null,
@@ -4792,7 +4796,7 @@ function loginBrand(){
       emblem(94) +
       '<h1 class="brand-kn">ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ</h1>' +
       '<div class="brand-city">ಬೆಂಗಳೂರು ನಗರ</div>' +
-      '<div class="brand-en">District Training Institute, Bengaluru City</div>' +
+      '<div class="brand-en">District Training Institute, Bengaluru Urban</div>' +
       '<div class="brand-rule"></div>' +
       '<p class="brand-tag">ಸರ್ಕಾರಿ ಅಧಿಕಾರಿಗಳ ವೃತ್ತಿಪರ ತರಬೇತಿ, ಮೌಲ್ಯಮಾಪನ ಮತ್ತು ಪ್ರಮಾಣಪತ್ರ ವಿತರಣಾ ವ್ಯವಸ್ಥೆ</p>' +
       '<ul class="brand-points">' +
@@ -4953,7 +4957,7 @@ function sidebarBrand(){
     emblem(42, '#C5A46D', '#F7F5EF') +
     '<div class="sb-text">' +
       '<div class="sb-kn">ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ</div>' +
-      '<div class="sb-en">Bengaluru City</div>' +
+      '<div class="sb-en">Bengaluru Urban</div>' +
     '</div>' +
   '</div>';
 }
@@ -6088,6 +6092,22 @@ function adminTrainings(){
     : '');
 }
 
+/* The training's own day and session. Exactly one session may be chosen, so
+   the two boxes behave like radios while staying check boxes: ticking one
+   unticks the other, and ticking the ticked one clears it. */
+const TRAINING_SLOTS = ['ಪೂರ್ವಾಹ್ನ','ಅಪರಾಹ್ನ'];
+function trainingSlotBoxes(current){
+  const cur = str(current).trim();
+  return '<div class="row" style="gap:18px;flex-wrap:wrap;align-items:center;">' +
+    TRAINING_SLOTS.map(function(slot){
+      return '<label class="row" style="gap:8px;align-items:center;cursor:pointer;margin:0;">' +
+        '<input type="checkbox" data-action="session-slot" data-slot="' + esc(slot) + '"' +
+          (cur === slot ? ' checked' : '') + '>' +
+        '<span>' + esc(slot) + '</span></label>';
+    }).join('') +
+  '</div>';
+}
+
 function blankTrainingDraft(){
   return {
     isNew:true,
@@ -6101,6 +6121,8 @@ function blankTrainingDraft(){
     published:true,
     archived:false,
     requireRegistration:true,
+    sessionDate:'',
+    sessionSlot:'',
     feedback:{
       notice:'',
       part1:[ blankPart1Block() ],
@@ -6128,6 +6150,8 @@ function draftFromTraining(t){
     published: t.published !== false,
     archived: !!t.archived,
     requireRegistration: t.requireRegistration !== false,
+    sessionDate: t.sessionDate || '',
+    sessionSlot: t.sessionSlot || '',
     feedback: {
       notice: str(fb.notice),
       part1: deepCopy(fb.part1 || []),
@@ -6395,6 +6419,18 @@ function adminTrainingForm(){
         '<input type="number" min="1" max="100" data-bind="passing" value="' + (d.passing||70) + '"></label>' +
       '<label class="field"><span>ಥೀಮ್ ಬಣ್ಣ</span>' +
         '<input type="color" data-bind="accent" value="' + esc(d.accent) + '"></label>' +
+      '<div class="span-2" style="border-top:1px solid var(--line,#E3E0D6);padding-top:14px;margin-top:4px;">' +
+        '<div class="subhead" style="margin:0 0 10px;"><h3>ತರಬೇತಿ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ</h3>' +
+          '<span class="muted small">ಪ್ರತಿ ತರಬೇತಿಗೂ ಬೇರೆ — ನೋಂದಣಿ ಪುಟದಲ್ಲಿ ಇದೇ ತೋರಿಸಲ್ಪಡುತ್ತದೆ</span></div>' +
+        '<div class="grid-2">' +
+          '<label class="field"><span>ತರಬೇತಿ ದಿನಾಂಕ</span>' +
+            '<input type="date" data-bind="sessionDate" value="' + esc(d.sessionDate || d.startDate || '') + '">' +
+            '<div class="field-hint">ಖಾಲಿ ಬಿಟ್ಟರೆ ಆರಂಭ ದಿನಾಂಕವೇ ಬಳಸಲ್ಪಡುತ್ತದೆ.</div></label>' +
+          '<div class="field"><span>ತರಬೇತಿ ಸಮಯ — ಒಂದನ್ನೇ ಟಿಕ್ ಮಾಡಿ</span>' +
+            trainingSlotBoxes(d.sessionSlot) +
+            '<div class="field-hint">ಎರಡೂ ಟಿಕ್ ಆಗುವುದಿಲ್ಲ; ಇನ್ನೊಂದನ್ನು ಟಿಕ್ ಮಾಡಿದರೆ ಮೊದಲನೆಯದು ತಾನಾಗಿ ತೆರವಾಗುತ್ತದೆ.</div></div>' +
+        '</div>' +
+      '</div>' +
       '<label class="field span-2 reg-toggle"><input type="checkbox" data-bind="requireRegistration"' + (d.requireRegistration !== false ? ' checked' : '') + '>' +
         '<span>ನೋಂದಣಿ ಮತ್ತು ಪೂರ್ವ ಪರೀಕ್ಷೆ ಕಡ್ಡಾಯ</span>' +
         '<div class="field-hint">ಆನ್ ಇದ್ದರೆ ಶಿಕ್ಷಣಾರ್ಥಿ ಈ ತರಬೇತಿಯ ಪೋರ್ಟಲ್ ಒಳಗೆ ಬರುವ ಮೊದಲು ನೋಂದಣಿ (18 ಮಾಹಿತಿ) ಮತ್ತು ಪ್ರವೇಶ ಪೂರ್ವ ಪರೀಕ್ಷೆ (10 ಪ್ರಶ್ನೆ) ಪೂರ್ಣಗೊಳಿಸಬೇಕು. ಆಫ್ ಇದ್ದರೆ ಹಳೆಯಂತೆ ನೇರ ಪ್ರವೇಶ.</div></label>' +
@@ -6497,7 +6533,11 @@ function saveTraining(){
     feedback_notice: str(fbDraft.notice || '').trim(),
     feedback_version: 1,
     feedback_part1: part1,
-    feedback_part2: part2
+    feedback_part2: part2,
+    /* the training's own day and session — shown to participants and copied
+       into every registration of this training */
+    session_date: str(d.sessionDate).trim() || startDate || null,
+    session_slot: str(d.sessionSlot).trim()
   };
   /* a brand new training goes live immediately, as it did before; an edit
      keeps whatever publish/archive state the row already had */
@@ -6544,7 +6584,7 @@ function saveTraining(){
     })
     .catch(function(err){
       const raw = String((err && (err.message || err.details || err.hint)) || '');
-      const newColumns = ['feedback_notice','feedback_version','feedback_part1','feedback_part2','start_date','end_date'];
+      const newColumns = ['feedback_notice','feedback_version','feedback_part1','feedback_part2','start_date','end_date','session_date','session_slot'];
       const missingNew = newColumns.some(function(c){ return raw.indexOf(c) > -1; });
 
       /* A project that has not run the training-system migration yet: keep
@@ -6561,6 +6601,8 @@ function saveTraining(){
         delete row.feedback_part2;
         delete row.start_date;
         delete row.end_date;
+        delete row.session_date;
+        delete row.session_slot;
         return writeAll()
           .then(function(){
             state.editing = null;
@@ -8571,6 +8613,14 @@ document.addEventListener('click', function(e){
     }
 
     /* ---------- admin training CRUD ---------- */
+    /* one session per training: ticking a box clears the other */
+    case 'session-slot': {
+      if(!state.editing) break;
+      const slot = el.getAttribute('data-slot') || '';
+      state.editing.sessionSlot = (str(state.editing.sessionSlot).trim() === slot) ? '' : slot;
+      render();
+      break;
+    }
     case 'new-training': {
       state.editing = blankTrainingDraft();
       render();
@@ -9350,8 +9400,9 @@ const REG_FIELDS = [
   { key:'department',       label:'ಇಲಾಖೆ', type:'text', required:true },
   { key:'mobile',           label:'ವೈಯಕ್ತಿಕ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', type:'tel', required:true, validate:'mobile', placeholder:'ಉದಾ: 9876543210 / +91 9876543210' },
   { key:'personal_email',   label:'ವೈಯಕ್ತಿಕ ಇ-ಮೇಲ್', type:'email', required:true, validate:'email' },
-  { key:'attendance_date',  label:'ತರಬೇತಿಗೆ ಹಾಜರಾದ ದಿನಾಂಕ', type:'date', required:true },
-  { key:'attendance_time',  label:'ತರಬೇತಿಗೆ ಹಾಜರಾದ ಸಮಯ', type:'radio', required:true, options:['ಪೂರ್ವಾಹ್ನ','ಅಪರಾಹ್ನ'] },
+  /* the training's date and time are set by the office on the training itself
+     (ತರಬೇತಿ ನಿರ್ವಹಣೆ), never typed by the participant: they are shown above the
+     form and copied into the registration server-side */
   { key:'service_join_date',label:'ಸರ್ಕಾರಿ ಸೇವೆಗೆ ಸೇರಿದ ದಿನಾಂಕ', type:'date', required:true },
   { key:'kgid',             label:'ಕೆ.ಜಿ.ಐ.ಡಿ ಸಂಖ್ಯೆ', type:'text', required:true, placeholder:'ಉದಾ: 1234567890' },
   { key:'appointment_type', label:'ನೇಮಕಾತಿ ವಿಧ', type:'radio', required:true, options:['ನೇರ','ಅನುಕಂಪ'] },
@@ -9812,8 +9863,10 @@ function regSubmitPayload(t){
     department: str(d.department).trim(),
     mobile: str(d.mobile).trim(),
     personal_email: str(d.personal_email).trim(),
-    attendance_date: str(d.attendance_date).trim(),
-    attendance_time: str(d.attendance_time).trim(),
+    /* the training's own day/session; the RPC keeps them authoritative and
+       only falls back to these when the training has neither */
+    attendance_date: str(t.sessionDate || d.attendance_date).trim(),
+    attendance_time: str(t.sessionSlot || d.attendance_time).trim(),
     service_join_date: str(d.service_join_date).trim(),
     kgid: str(d.kgid).trim(),
     appointment_type: str(d.appointment_type).trim(),
@@ -9961,8 +10014,26 @@ function regField(f){
     (bad ? '<div class="rg-err">' + esc(bad) + '</div>' : '') +
   '</div>';
 }
+/* what the office fixed for this training — read-only for the participant */
+function regSessionCard(t){
+  /* the training's own day; a training that has never been re-saved since the
+     office set this up still shows its first day instead of nothing */
+  const date = regDateText((t && (t.sessionDate || t.startDate)));
+  const slot = str(t && t.sessionSlot).trim();
+  if(!date && !slot) return '';
+  return '<div class="reg-card" style="padding:16px 22px;">' +
+    '<div class="row" style="gap:32px;flex-wrap:wrap;">' +
+      (date ? '<div><div class="muted small">ತರಬೇತಿ ದಿನಾಂಕ</div>' +
+        '<div style="font-weight:600;font-size:16px;">' + esc(date) + '</div></div>' : '') +
+      (slot ? '<div><div class="muted small">ತರಬೇತಿ ಸಮಯ</div>' +
+        '<div style="font-weight:600;font-size:16px;">' + esc(slot) + '</div></div>' : '') +
+    '</div>' +
+    '<div class="field-hint" style="margin-top:8px;">ಈ ದಿನಾಂಕ ಮತ್ತು ಸಮಯವನ್ನು ಸಂಸ್ಥೆಯೇ ನಿಗದಿಪಡಿಸಿದೆ — ನೀವು ಭರ್ತಿ ಮಾಡುವ ಅಗತ್ಯವಿಲ್ಲ.</div>' +
+  '</div>';
+}
 function regPageOne(t){
   return regHero(t, false) +
+    regSessionCard(t) +
     '<div class="reg-card">' +
       '<h2>ಭಾಗ 1 — ಶಿಕ್ಷಣಾರ್ಥಿ ಮಾಹಿತಿ</h2>' +
       '<div class="rc-sub">* ಗುರುತಿಸಿದ ಎಲ್ಲಾ ಮಾಹಿತಿಯೂ ಕಡ್ಡಾಯ. ನಿಮ್ಮ ಸೇವಾ ದಾಖಲೆಗಳಿಗೆ ಹೊಂದುವಂತೆ ನಿಖರವಾಗಿ ಭರ್ತಿ ಮಾಡಿ.</div>' +

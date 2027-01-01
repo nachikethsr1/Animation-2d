@@ -58,12 +58,12 @@ function fillPage1(t){
   const vals = {
     participant_name: 'ರಮೇಶ್ ಎಂ', designation: 'ಲೇಖಕರು', qualification: 'ಬಿ.ಎ.',
     department: 'ಅರಣ್ಯ ಇಲಾಖೆ', mobile: '9876543210', personal_email: 'ramesh@example.com',
-    attendance_date: '2026-11-04', service_join_date: '2010-06-01', kgid: '0012345678',
+    service_join_date: '2010-06-01', kgid: '0012345678',
     office_address: 'ಜಿಲ್ಲಾ ಕಚೇರಿ', office_phone: '08023456789', office_email: 'office@example.com'
   };
   Object.keys(vals).forEach(function(k){ t.setVal(t.$('[data-reg="' + k + '"]'), vals[k]); });
   [['designation_grade','ಬಿ'], ['gender','ಗಂಡು'], ['caste_category','ಸಾಮಾನ್ಯ'],
-   ['attendance_time','ಪೂರ್ವಾಹ್ನ'], ['appointment_type','ನೇರ'], ['previous_training','ಇಲ್ಲ']]
+   ['appointment_type','ನೇರ'], ['previous_training','ಇಲ್ಲ']]
     .forEach(function(p){ t.pickRadio('[data-reg="' + p[0] + '"][value="' + p[1] + '"]'); });
 }
 function answer(t, ids){

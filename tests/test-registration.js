@@ -11,6 +11,8 @@ const TRAINING = {
   start_date: '2026-11-04', end_date: '2026-11-06', accent: '#1D3557',
   institute: INSTITUTE, passing: 70, published: true, archived: false,
   feedback_version: 2, require_registration: true,
+  /* the training's own day and session — the office sets these once */
+  session_date: '2026-11-04', session_slot: 'ಪೂರ್ವಾಹ್ನ',
   created_at: '2026-11-01T00:00:00Z'
 };
 const STUDENT = {
@@ -27,14 +29,14 @@ const ADMIN = {
 const FILL = {
   participant_name: 'ರಮೇಶ್ ಎಂ', designation: 'ಲೇಖಕರು', qualification: 'ಬಿ.ಎ.',
   department: 'ಅರಣ್ಯ ಇಲಾಖೆ', mobile: '+91 9876543210',
-  personal_email: 'ramesh@example.com', attendance_date: '2026-11-04',
+  personal_email: 'ramesh@example.com',
   service_join_date: '2010-06-01', kgid: '0012345678',
   office_address: 'ಜಿಲ್ಲಾ ಕಚೇರಿ, ಬೆಂಗಳೂರು', office_phone: '08023456789',
   office_email: 'office@example.com'
 };
 const RADIOS = {
   designation_grade: 'ಬಿ', gender: 'ಗಂಡು', caste_category: 'ಸಾಮಾನ್ಯ',
-  attendance_time: 'ಪೂರ್ವಾಹ್ನ', appointment_type: 'ನೇರ', previous_training: 'ಇಲ್ಲ'
+  appointment_type: 'ನೇರ', previous_training: 'ಇಲ್ಲ'
 };
 const ZWNJ = '\u200c';
 
@@ -74,13 +76,18 @@ function answerAll(t){
   ok(page1.indexOf(INSTITUTE) > -1, 'heading carries the institute line');
   eq(t.$('.reg-hero .rh-title').textContent, 'ಶಿಕ್ಷಣಾರ್ಥಿಗಳ ನೊಂದಣಿ -"ಕ.ನಾ.ಸೇ ನಿ 1957-ಸರ್ಕಾರಿ ನೌಕರರಿಗೆ ಲಭಿಸುವ ಸೇವಾ ಸೌಲಭ್ಯಗಳ ನಿಯಮಗಳು" ಕುರಿತು ತರಬೇತಿ', 'page 1 heading is exact');
   ok(page1.indexOf('ದಿ:04-11-2026 ರಿಂದ 06-11-2026ರ ವರೆಗೆ') > -1, 'heading carries the training period from the record');
-  eq(t.$$('.rg-field').length, 18, 'page 1 has exactly 18 fields');
+  eq(t.$$('.rg-field').length, 16, 'page 1 has 16 fields — the training date and time are no longer asked');
   const labels = t.$$('.rg-field .rg-label').map(el => el.textContent.replace(/\*/g, '').trim());
   eq(labels[0], 'ಹೆಸರು', 'field 1 is ಹೆಸರು');
   eq(labels[2], 'ಹುದ್ದೆಯ ದರ್ಜೆ', 'field 3 is ಹುದ್ದೆಯ ದರ್ಜೆ');
   eq(labels[7], 'ವೈಯಕ್ತಿಕ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ', 'field 8 is mobile');
-  eq(labels[13], 'ನೇಮಕಾತಿ ವಿಧ', 'field 14 is ನೇಮಕಾತಿ ವಿಧ');
-  ok(labels[17].indexOf('ಸದರಿ ವಿಷಯದ ಕುರಿತು ತರಬೇತಿ ಪಡೆದಿರುವಿರಾ?') > -1, 'field 18 is the previous-training question');
+  eq(labels[11], 'ನೇಮಕಾತಿ ವಿಧ', 'field 12 is ನೇಮಕಾತಿ ವಿಧ');
+  ok(labels[15].indexOf('ಸದರಿ ವಿಷಯದ ಕುರಿತು ತರಬೇತಿ ಪಡೆದಿರುವಿರಾ?') > -1, 'field 16 is the previous-training question');
+  ok(!t.$('[data-reg="attendance_date"]'), 'the participant is not asked for the training date');
+  ok(!t.$('[data-reg="attendance_time"]'), 'nor for the training time');
+  ok(page1.indexOf('ತರಬೇತಿ ದಿನಾಂಕ') > -1 && page1.indexOf('04-11-2026') > -1,
+     'the training date set by the office is shown instead');
+  ok(page1.indexOf('ಪೂರ್ವಾಹ್ನ') > -1, 'and the session the office chose');
   eq(t.$$('[data-reg="designation_grade"]').length, 4, 'ದರ್ಜೆ offers ಎ/ಬಿ/ಸಿ/ಡಿ');
   eq(t.$$('[data-reg="caste_category"]').length, 4, 'ಜಾತಿ offers four options');
   eq(t.$$('.reg-step').length, 2, 'two-step progress indicator (registration, pre-test)');
@@ -112,8 +119,8 @@ function answerAll(t){
   t.clickAction('reg-next');
   await t.settle(20);
   ok(!!t.$('.reg-page') && !t.$('.q-block'), 'empty form does not advance');
-  eq(t.$$('.rg-field.bad').length, 13, 'every empty required field is marked (5 were prefilled from the profile)');
-  eq(t.$$('.rg-err').length, 13, 'each bad field shows a Kannada message');
+  eq(t.$$('.rg-field.bad').length, 11, 'every empty required field is marked (5 were prefilled from the profile)');
+  eq(t.$$('.rg-err').length, 11, 'each bad field shows a Kannada message');
   ok(t.$$('.rg-err')[0].textContent.indexOf('ಅಗತ್ಯ') > -1, 'message says ಅಗತ್ಯ');
 
   fillPage1(t);
@@ -217,6 +224,10 @@ function answerAll(t){
   const saved = clone(t.fake.tables);
   t.dom.window.close();
   eq(saved.participant_registrations.length, 1, 'exactly one record was written');
+  eq(String(saved.participant_registrations[0].attendance_date).slice(0, 10), '2026-11-04',
+     'the record carries the training date the office set, without the participant typing it');
+  eq(saved.participant_registrations[0].attendance_time, 'ಪೂರ್ವಾಹ್ನ',
+     'and the training session');
 
   t = await boot(saved, { uid: STUDENT.id, email: STUDENT.email, fullName: STUDENT.official_name });
   await t.waitFor(() => t.$('.app-shell') || t.$('.reg-page'));
@@ -341,6 +352,42 @@ function answerAll(t){
   await t.waitFor(() => t.$('.app-shell'));
   ok(t.$('.app-shell').textContent.indexOf('ನಮಸ್ಕಾರ') > -1, 'the student dashboard still greets the participant');
   ok(!t.$('.welcome'), 'the welcome screen does not reappear on a later visit');
+  t.dom.window.close();
+
+  console.log('\nN. The training date and time are set once, on the training');
+  t = await boot(dataFor({ profiles: [clone(ADMIN)] }), { uid: ADMIN.id, email: ADMIN.email, fullName: ADMIN.official_name });
+  await t.waitFor(() => t.$('.app-shell'));
+  eq(t.$('.sb-en').textContent.trim(), 'Bengaluru Urban', 'the sidebar says Bengaluru Urban');
+  ok(t.$('.app-shell').textContent.indexOf('Bengaluru City') === -1, 'and never Bengaluru City');
+  t.click(t.$('[data-action="admin-nav"][data-to="trainings"]'));
+  await t.settle(60);
+  t.click(t.$('[data-action="edit-training"][data-id="t_ksr"]'));
+  await t.settle(80);
+  const dateInput = t.$('input[data-bind="sessionDate"]');
+  ok(!!dateInput, 'the training editor has its own date field');
+  eq(dateInput.value, '2026-11-04', 'filled from the training, not from a participant');
+  const slotBoxes = t.$$('[data-action="session-slot"]');
+  eq(slotBoxes.length, 2, 'two session check boxes');
+  eq(slotBoxes.map(b => b.getAttribute('data-slot')).join(','), 'ಪೂರ್ವಾಹ್ನ,ಅಪರಾಹ್ನ', 'morning and afternoon');
+  eq(slotBoxes.filter(b => b.checked).length, 1, 'exactly one is ticked');
+  eq(slotBoxes[0].checked, true, 'the stored session is the ticked one');
+
+  /* ticking the other one must untick the first */
+  slotBoxes[1].click();
+  await t.settle(60);
+  const after = t.$$('[data-action="session-slot"]');
+  eq(after.filter(b => b.checked).length, 1, 'still only one box is ticked');
+  eq(after[0].checked, false, 'the first box cleared itself');
+  eq(after[1].checked, true, 'the second box is the chosen one');
+
+  t.setVal(t.$('input[data-bind="sessionDate"]'), '2026-11-05');
+  await t.settle(40);
+  const form = t.$('form[data-form="training"]');
+  form.dispatchEvent(new t.window.Event('submit', { bubbles: true, cancelable: true }));
+  await t.settle(300);
+  const row = t.fake.tables.trainings.filter(x => x.id === 't_ksr')[0];
+  eq(row.session_date, '2026-11-05', 'the date chosen by the office is saved on the training');
+  eq(row.session_slot, 'ಅಪರಾಹ್ನ', 'and so is the single chosen session');
   t.dom.window.close();
 
   done();

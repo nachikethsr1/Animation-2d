@@ -1,6 +1,6 @@
 # ಜಿಲ್ಲಾ ತರಬೇತಿ ಸಂಸ್ಥೆ, ಬೆಂಗಳೂರು ನಗರ — Training Portal
 
-District Training Institute, Bengaluru City — a single-page training portal
+District Training Institute, Bengaluru Urban — a single-page training portal
 (Kannada UI) for government-officer training: feedback, a post-training
 assessment, results, and digital certificates.
 
@@ -656,6 +656,34 @@ correct option printed for the administrator. Below the list sits **ಪ್ರಶ
 ವಿಶ್ಲೇಷಣೆ**: per question, every option with the number of students who chose it,
 the percentage and the correct answer, plus how many answered and how many were
 right.
+
+### The training's own date and session
+
+The date and the time on the registration form are properties of the **training**
+(every participant of a training attends the same day and the same session), so
+they are no longer asked from the participant. They are set once, on the
+training:
+
+* `ತರಬೇತಿ ನಿರ್ವಹಣೆ → ಸಂಪಾದಿಸಿ → ತರಬೇತಿ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ` — a date field plus two
+  check boxes, **ಪೂರ್ವಾಹ್ನ** and **ಅಪರಾಹ್ನ**. Only one box can be ticked:
+  ticking the second one clears the first, ticking the ticked one clears it
+  again. Leaving the date empty uses the training's start date.
+* The registration page shows both as a read-only card above the form
+  (*“ಈ ದಿನಾಂಕ ಮತ್ತು ಸಮಯವನ್ನು ಸಂಸ್ಥೆಯೇ ನಿಗದಿಪಡಿಸಿದೆ”*) and the 18-field form is now
+  16 fields; nothing about the participant's own details changed.
+* `submit_participant_registration()` copies the training's date and session into
+  `participant_registrations.attendance_date / attendance_time`, so every
+  register, detail view, pre-test list and Excel export keeps showing them
+  exactly where they were. Registrations that already exist keep their stored
+  values, and an older page that still sends them is accepted when the training
+  has neither.
+
+Columns: `trainings.session_date` (date) and `trainings.session_slot`
+(`''` / `ಪೂರ್ವಾಹ್ನ` / `ಅಪರಾಹ್ನ`, enforced by a check constraint) in
+`supabase/migrations/20261212120000_training_session.sql`.
+
+The printed institute line is **Bengaluru Urban** everywhere (sign-in brand,
+sidebar card, page title, `README`), not “Bengaluru City”.
 
 ### Excel reports (real `.xlsx`, always available)
 
