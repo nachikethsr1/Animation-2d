@@ -390,6 +390,34 @@ function answerAll(t){
   eq(row.session_slot, 'ಅಪರಾಹ್ನ', 'and so is the single chosen session');
   t.dom.window.close();
 
+  console.log('\nO. A project without the newer training columns still keeps the session');
+  /* the live project stores the period in the text column `date` and has no
+     start_date / feedback_part* — exactly what this fake refuses */
+  t = await boot(dataFor({ profiles: [clone(ADMIN)] }),
+                 { uid: ADMIN.id, email: ADMIN.email, failTables: [], fullName: ADMIN.official_name,
+                   missingColumns: ['start_date','end_date','feedback_version','feedback_part1','feedback_part2'] });
+  await t.waitFor(() => t.$('.app-shell'));
+  t.click(t.$('[data-action="admin-nav"][data-to="trainings"]'));
+  await t.settle(60);
+  t.click(t.$('[data-action="edit-training"][data-id="t_ksr"]'));
+  await t.settle(80);
+  const boxes = t.$$('[data-action="session-slot"]');
+  boxes[1].click();
+  await t.settle(60);
+  t.setVal(t.$('input[data-bind="sessionDate"]'), '2026-11-07');
+  await t.settle(30);
+  t.$('form[data-form="training"]').dispatchEvent(new t.window.Event('submit', { bubbles: true, cancelable: true }));
+  await t.settle(400);
+  const legacyRow = t.fake.tables.trainings.filter(x => x.id === 't_ksr')[0];
+  eq(legacyRow.session_date, '2026-11-07', 'the session date is saved even without the newer columns');
+  eq(legacyRow.session_slot, 'ಅಪರಾಹ್ನ', 'and the session');
+  ok(!('feedback_part1' in legacyRow) || legacyRow.feedback_version === 2,
+     'the missing feedback columns are not written');
+  ok(Array.isArray(legacyRow.feedback_sessions) || Array.isArray(legacyRow.feedback_questions),
+     'the feedback sections still fall back to the legacy columns');
+  eq(legacyRow.title, TRAINING.title, 'and the training itself is saved');
+  t.dom.window.close();
+
   done();
 })().catch(err => {
   console.error('\nTEST CRASH', (err && err.stack) || err);

@@ -108,6 +108,15 @@ function makeFake(db, opts){
         }
         if(q._op === 'upsert'){
           const arr = Array.isArray(q._payload) ? q._payload : [q._payload];
+          /* a project that never ran a migration: PostgREST answers 42703 and
+             the page has to retry without the column */
+          const gone = (opts.missingColumns || []).filter(function(c){
+            return arr.some(function(r){ return Object.prototype.hasOwnProperty.call(r, c); });
+          });
+          if(gone.length){
+            return { data: null, error: { code: '42703',
+              message: 'column "' + gone[0] + '" of relation "' + q._t + '" does not exist' } };
+          }
           arr.forEach(function(r){
             const i = rows.findIndex(function(x){ return x.id === r.id; });
             if(i >= 0) rows[i] = Object.assign({}, rows[i], r); else rows.push(Object.assign({}, r));

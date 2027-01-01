@@ -6552,20 +6552,29 @@ function saveTraining(){
      written by admin_save_paper() from the question screen, which never
      touches a published version — so saving a training can never rewrite an
      answer that has already been marked. */
+  /* A column that this project does not have yet must not stop the save: the
+     server names it (42703), it is dropped from the row and the write is tried
+     again. The compatibility branch below still decides what to keep. */
+  let attempts = 0;
+  /* these five decide the layout of ಭಾಗ-1 / ಭಾಗ-2, so a project without them
+     must go through the compatibility branch below (which moves the sections
+     into the legacy jsonb columns) instead of silently losing them */
+  const LAYOUT_COLUMNS = ['start_date','end_date','feedback_notice','feedback_version','feedback_part1','feedback_part2'];
   const writeAll = function(){
+    attempts += 1;
     return sb.from('trainings').upsert(row, { onConflict:'id' })
       .then(function(res){
-        /* The registration flag lives in a new column. If this file is
-           deployed a few minutes before the migration, the rest of the
-           training must still save — retry once without the flag. */
-        if(res && res.error && (res.error.code === '42703' || /require_registration/.test(String(res.error.message || '')))){
-          const fallback = Object.assign({}, row);
-          delete fallback.require_registration;
-          return sb.from('trainings').upsert(fallback, { onConflict:'id' });
+        const err = res && res.error;
+        if(err && err.code === '42703' && attempts <= 8){
+          const m = /column "([A-Za-z0-9_]+)"/.exec(String(err.message || ''));
+          const col = m && m[1];
+          if(col && LAYOUT_COLUMNS.indexOf(col) === -1 && Object.prototype.hasOwnProperty.call(row, col)){
+            delete row[col];
+            return writeAll();
+          }
         }
-        return res;
-      })
-      .then(function(res){ if(res && res.error) throw res.error; });
+        if(err) throw err;
+      });
   };
 
   writeAll()
@@ -6601,8 +6610,8 @@ function saveTraining(){
         delete row.feedback_part2;
         delete row.start_date;
         delete row.end_date;
-        delete row.session_date;
-        delete row.session_slot;
+        /* session_date / session_slot stay: the write retries without a column
+           only when the project really does not have it */
         return writeAll()
           .then(function(){
             state.editing = null;
